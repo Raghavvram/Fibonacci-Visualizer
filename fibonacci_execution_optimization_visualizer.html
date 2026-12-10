@@ -1,0 +1,2536 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fibonacci Execution &amp; Optimization Visualizer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            obsidian: '#07090E',
+            surface: '#0D111A',
+            surfaceElevated: '#121826',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-obsidian: #07090E;
+      --border-hairline: rgba(255, 255, 255, 0.08);
+      --border-bright: rgba(255, 255, 255, 0.16);
+      --spring-ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --bounce-ease: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg-obsidian);
+      color: #F1F5F9;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      font-size: 16px;
+    }
+
+    body {
+      background-color: var(--bg-obsidian);
+      background-image:
+        radial-gradient(ellipse 80% 45% at 50% -10%, rgba(99, 102, 241, 0.16), transparent 70%),
+        radial-gradient(ellipse 60% 40% at 85% 25%, rgba(56, 189, 248, 0.07), transparent 65%),
+        radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 24px 24px;
+      background-attachment: fixed;
+      color: #F1F5F9;
+      overflow-x: hidden;
+    }
+
+    /* Custom Luxury Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(7, 9, 14, 0.8);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 9999px;
+      border: 2px solid transparent;
+      background-clip: content-box;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.24);
+      border: 2px solid transparent;
+      background-clip: content-box;
+    }
+
+    /* Glassmorphic Card Surface */
+    .glass-card {
+      background: linear-gradient(180deg, rgba(17, 22, 34, 0.82) 0%, rgba(11, 15, 24, 0.90) 100%);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border-hairline);
+      box-shadow:
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.07),
+        0 24px 48px -12px rgba(0, 0, 0, 0.65);
+      transition: border-color 0.3s var(--spring-ease), box-shadow 0.3s var(--spring-ease);
+    }
+    .glass-card:hover,
+    .glass-card:focus-within {
+      border-color: rgba(255, 255, 255, 0.14);
+      box-shadow:
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.10),
+        0 28px 56px -12px rgba(0, 0, 0, 0.75);
+    }
+
+    .sub-panel {
+      background: rgba(7, 10, 17, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.03);
+    }
+
+    /* Tactile Custom Range Scrubber */
+    input[type="range"].timeline-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].timeline-slider::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: linear-gradient(
+        to right,
+        #6366F1 0%,
+        #38BDF8 var(--progress, 0%),
+        rgba(255, 255, 255, 0.08) var(--progress, 0%),
+        rgba(255, 255, 255, 0.08) 100%
+      );
+    }
+    input[type="range"].timeline-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      background: #F8FAFC;
+      border: 2.5px solid #6366F1;
+      box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.22), 0 2px 6px rgba(0, 0, 0, 0.5);
+      transition: transform 0.18s var(--bounce-ease), box-shadow 0.18s ease;
+    }
+    input[type="range"].timeline-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+      box-shadow: 0 0 0 6px rgba(99, 102, 241, 0.32), 0 2px 8px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Smooth Sliding Code Execution Beam */
+    .code-container {
+      position: relative;
+    }
+    .code-active-beam {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 36px;
+      background: linear-gradient(90deg, rgba(99, 102, 241, 0.28) 0%, rgba(56, 189, 248, 0.12) 75%, transparent 100%);
+      border-left: 3px solid #38BDF8;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      pointer-events: none;
+      transition: transform 0.26s var(--spring-ease), opacity 0.2s ease;
+      z-index: 1;
+    }
+    .code-row {
+      position: relative;
+      z-index: 2;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      transition: color 0.2s ease;
+    }
+
+    /* Keyframe Micro-Animations */
+    @keyframes springPop {
+      0% {
+        opacity: 0;
+        transform: scale(0.84) translateY(6px);
+      }
+      70% {
+        opacity: 1;
+        transform: scale(1.03) translateY(0);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+    .anim-spring-pop {
+      animation: springPop 0.36s var(--bounce-ease) forwards;
+    }
+
+    @keyframes varFlash {
+      0% {
+        transform: scale(1.05);
+        box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.35);
+      }
+      100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(56, 189, 248, 0);
+      }
+    }
+    .anim-var-flash {
+      animation: varFlash 0.38s var(--spring-ease);
+    }
+
+    @keyframes haloPulse {
+      0%, 100% {
+        opacity: 0.75;
+        transform: scale(1);
+      }
+      50% {
+        opacity: 0.25;
+        transform: scale(1.16);
+      }
+    }
+    .svg-halo-pulse {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: haloPulse 1.8s ease-in-out infinite;
+    }
+
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -16;
+      }
+    }
+    .svg-flow-arc {
+      stroke-dasharray: 4 4;
+      animation: dashFlow 0.9s linear infinite;
+    }
+
+    @keyframes nodeEntrance {
+      from {
+        opacity: 0;
+        transform: scale(0.65);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+    .svg-node-enter {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: nodeEntrance 0.32s var(--bounce-ease) forwards;
+    }
+
+    /* Hide number input spinners cleanly */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-indigo-500/30 selection:text-indigo-200 tabular-nums">
+
+  <!-- Floating Sticky Navigation Header -->
+  <header class="sticky top-0 z-50 backdrop-blur-xl bg-[#07090E]/80 border-b border-white/[0.08]">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-18 py-2.5 flex items-center justify-between gap-4">
+      <a href="#top" class="flex items-center gap-3 group shrink-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500/25 via-sky-500/15 to-emerald-500/20 border border-white/15 flex items-center justify-center shadow-inner group-hover:border-indigo-400/50 transition-colors">
+          <span class="font-mono font-bold text-base bg-gradient-to-r from-indigo-300 to-sky-300 bg-clip-text text-transparent">F(n)</span>
+        </div>
+        <div class="flex flex-col">
+          <span class="text-base font-bold tracking-tight text-slate-100">Fibonacci Studio</span>
+          <span class="text-xs text-slate-400 hidden sm:inline">Execution &amp; Complexity Debugger</span>
+        </div>
+      </a>
+
+      <!-- Scroll-Spy Quick Jump Pills -->
+      <nav id="nav-pills" aria-label="Algorithm Approaches" class="flex items-center gap-2 overflow-x-auto py-1 no-scrollbar">
+        <a href="#approach-1" data-nav="1" class="nav-pill px-3.5 py-2 rounded-full text-sm font-medium border border-white/[0.07] bg-white/[0.03] text-slate-400 hover:text-slate-100 hover:bg-white/[0.07] transition-all whitespace-nowrap flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+          <span>01 Naive</span>
+        </a>
+        <a href="#approach-2" data-nav="2" class="nav-pill px-3.5 py-2 rounded-full text-sm font-medium border border-white/[0.07] bg-white/[0.03] text-slate-400 hover:text-slate-100 hover:bg-white/[0.07] transition-all whitespace-nowrap flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span>02 Memoization</span>
+        </a>
+        <a href="#approach-3" data-nav="3" class="nav-pill px-3.5 py-2 rounded-full text-sm font-medium border border-white/[0.07] bg-white/[0.03] text-slate-400 hover:text-slate-100 hover:bg-white/[0.07] transition-all whitespace-nowrap flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+          <span>03 Dynamic List</span>
+        </a>
+        <a href="#approach-4" data-nav="4" class="nav-pill px-3.5 py-2 rounded-full text-sm font-medium border border-white/[0.07] bg-white/[0.03] text-slate-400 hover:text-slate-100 hover:bg-white/[0.07] transition-all whitespace-nowrap flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+          <span>04 DP Tabulation</span>
+        </a>
+        <a href="#approach-5" data-nav="5" class="nav-pill px-3.5 py-2 rounded-full text-sm font-medium border border-white/[0.07] bg-white/[0.03] text-slate-400 hover:text-slate-100 hover:bg-white/[0.07] transition-all whitespace-nowrap flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-teal-400"></span>
+          <span>05 O(1) w/ curr</span>
+        </a>
+        <a href="#approach-6" data-nav="6" class="nav-pill px-3.5 py-2 rounded-full text-sm font-medium border border-white/[0.07] bg-white/[0.03] text-slate-400 hover:text-slate-100 hover:bg-white/[0.07] transition-all whitespace-nowrap flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span>06 Tuple Unpack</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Editorial Hero Header -->
+  <section id="top" class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-8">
+    <div class="relative rounded-3xl glass-card p-6 sm:p-10 overflow-hidden">
+      <!-- Ambient Decorative Orbs -->
+      <div class="pointer-events-none absolute -top-24 -right-24 w-80 h-80 rounded-full bg-indigo-500/15 blur-3xl"></div>
+      <div class="pointer-events-none absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-emerald-500/10 blur-3xl"></div>
+
+      <div class="relative z-10 max-w-4xl">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-400/25 text-indigo-300 text-xs sm:text-sm font-mono mb-4">
+          <span class="w-2 h-2 rounded-full bg-indigo-400 animate-pulse"></span>
+          <span>INTERACTIVE ALGORITHM OBSERVATORY</span>
+        </div>
+
+        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-[1.15] text-white">
+          From Exponential Recursion to
+          <span class="bg-gradient-to-r from-indigo-400 via-sky-300 to-emerald-400 bg-clip-text text-transparent">
+            O(1) Constant-Space Mastery
+          </span>
+        </h1>
+
+        <p class="mt-4 text-base sm:text-lg text-slate-300/95 leading-relaxed max-w-3xl">
+          Designed for <strong class="text-white font-semibold">freshers, career-switchers, and curious beginners</strong>—even with zero prior coding background. Watch step by step how a computer thinks, remembers, and optimizes, so you can explain every trade-off confidently in <strong class="text-sky-300 font-semibold">technical interviews</strong>.
+        </p>
+      </div>
+
+      <!-- Beginner-Friendly Mental Model & Jargon Decoder -->
+      <div class="relative z-10 mt-8 grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="p-5 rounded-2xl bg-white/[0.03] border border-white/[0.08]">
+          <div class="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-sky-300">
+            <span>1 · What is Fibonacci?</span>
+          </div>
+          <p class="mt-2 text-sm sm:text-[15px] text-slate-300/95 leading-relaxed">
+            A simple number pattern starting with <code class="font-mono text-emerald-300 bg-white/[0.06] px-1.5 py-0.5 rounded">0, 1</code> where every next number is the sum of the two before it (<code class="font-mono text-slate-200">0, 1, 1, 2, 3, 5, 8...</code>). Used worldwide to teach problem-solving &amp; efficiency.
+          </p>
+        </div>
+
+        <div class="p-5 rounded-2xl bg-white/[0.03] border border-white/[0.08]">
+          <div class="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-amber-300">
+            <span>2 · Time vs. Space (Speed vs. RAM)</span>
+          </div>
+          <p class="mt-2 text-sm sm:text-[15px] text-slate-300/95 leading-relaxed">
+            <strong class="text-white">Time Complexity</strong> = how many steps the CPU takes as <code class="font-mono text-slate-200">n</code> grows. <strong class="text-white">Space Complexity</strong> = how much extra scratchpad memory (RAM) the program reserves.
+          </p>
+        </div>
+
+        <div class="p-5 rounded-2xl bg-white/[0.03] border border-white/[0.08]">
+          <div class="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-emerald-300">
+            <span>3 · The Interview Superpower</span>
+          </div>
+          <p class="mt-2 text-sm sm:text-[15px] text-slate-300/95 leading-relaxed">
+            Great engineers don’t memorize code—they evolve it. Start with a naive idea, spot repeated work, add a cache, convert to a loop, and finally shrink memory to <code class="font-mono text-emerald-300 bg-white/[0.06] px-1.5 py-0.5 rounded">O(1)</code>.
+          </p>
+        </div>
+      </div>
+
+      <!-- Complexity Progression Ribbon -->
+      <div class="relative z-10 mt-8 pt-6 border-t border-white/[0.08] grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <a href="#approach-1" class="group p-3.5 rounded-xl bg-white/[0.025] hover:bg-rose-500/10 border border-white/[0.07] hover:border-rose-400/30 transition-all">
+          <div class="text-xs font-mono uppercase tracking-wider text-rose-400">01 · Naive</div>
+          <div class="text-sm font-semibold text-slate-200 mt-0.5 group-hover:text-white">Pure Recursion</div>
+          <div class="text-xs font-mono text-slate-400 mt-1">O(2ⁿ) · O(n)</div>
+        </a>
+        <a href="#approach-2" class="group p-3.5 rounded-xl bg-white/[0.025] hover:bg-amber-500/10 border border-white/[0.07] hover:border-amber-400/30 transition-all">
+          <div class="text-xs font-mono uppercase tracking-wider text-amber-400">02 · Top-Down DP</div>
+          <div class="text-sm font-semibold text-slate-200 mt-0.5 group-hover:text-white">Memoization</div>
+          <div class="text-xs font-mono text-slate-400 mt-1">O(n) · O(n)</div>
+        </a>
+        <a href="#approach-3" class="group p-3.5 rounded-xl bg-white/[0.025] hover:bg-sky-500/10 border border-white/[0.07] hover:border-sky-400/30 transition-all">
+          <div class="text-xs font-mono uppercase tracking-wider text-sky-400">03 · Iterative</div>
+          <div class="text-sm font-semibold text-slate-200 mt-0.5 group-hover:text-white">Dynamic append()</div>
+          <div class="text-xs font-mono text-slate-400 mt-1">O(n) · O(n)</div>
+        </a>
+        <a href="#approach-4" class="group p-3.5 rounded-xl bg-white/[0.025] hover:bg-indigo-500/10 border border-white/[0.07] hover:border-indigo-400/30 transition-all">
+          <div class="text-xs font-mono uppercase tracking-wider text-indigo-400">04 · Bottom-Up DP</div>
+          <div class="text-sm font-semibold text-slate-200 mt-0.5 group-hover:text-white">Pre-allocated DP</div>
+          <div class="text-xs font-mono text-slate-400 mt-1">O(n) · O(n)</div>
+        </a>
+        <a href="#approach-5" class="group p-3.5 rounded-xl bg-white/[0.025] hover:bg-teal-500/10 border border-white/[0.07] hover:border-teal-400/30 transition-all">
+          <div class="text-xs font-mono uppercase tracking-wider text-teal-400">05 · Space-Opt</div>
+          <div class="text-sm font-semibold text-slate-200 mt-0.5 group-hover:text-white">Sliding w/ curr</div>
+          <div class="text-xs font-mono text-slate-400 mt-1">O(n) · O(1)</div>
+        </a>
+        <a href="#approach-6" class="group p-3.5 rounded-xl bg-white/[0.025] hover:bg-emerald-500/10 border border-white/[0.07] hover:border-emerald-400/30 transition-all">
+          <div class="text-xs font-mono uppercase tracking-wider text-emerald-400">06 · Optimal</div>
+          <div class="text-sm font-semibold text-slate-200 mt-0.5 group-hover:text-white">Tuple Unpacking</div>
+          <div class="text-xs font-mono text-slate-400 mt-1">O(n) · O(1)</div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Vertically Stacked Independent Approach Visualizers -->
+  <main id="app-container" class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pb-20 space-y-16">
+    <!-- Hydrated cleanly by JS -->
+  </main>
+
+  <footer class="border-t border-white/[0.07] bg-[#07090E]/90 py-8">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-slate-400">
+      <div class="flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+        <span>Tip: Click any card and use <kbd class="px-2 py-0.5 rounded bg-white/10 font-mono text-xs text-slate-200">←</kbd> <kbd class="px-2 py-0.5 rounded bg-white/10 font-mono text-xs text-slate-200">→</kbd> arrow keys or <kbd class="px-2 py-0.5 rounded bg-white/10 font-mono text-xs text-slate-200">Space</kbd> to control playback.</span>
+      </div>
+      <span class="font-mono text-slate-500">6 Independent Execution Engines</span>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * ============================================================================
+     * SHARED UTILITIES: HTML ESCAPING, PYTHON SYNTAX HIGHLIGHTER, DIFFS & TREE LAYOUT
+     * ============================================================================
+     */
+    function getDynamicGridStyle(itemCount) {
+      const count = Math.max(1, itemCount);
+      // Dynamically adjust minimum cell width & font tier based on item count and viewport width
+      let minPx = 118;
+      let valClass = 'text-2xl sm:text-3xl';
+      let topClass = 'text-sm';
+      let subClass = 'text-xs';
+
+      if (count <= 4) {
+        minPx = 148;
+        valClass = 'text-3xl sm:text-4xl';
+        topClass = 'text-base';
+        subClass = 'text-xs sm:text-sm';
+      } else if (count <= 8) {
+        minPx = 122;
+        valClass = 'text-2xl sm:text-3xl';
+        topClass = 'text-sm';
+        subClass = 'text-xs';
+      } else if (count <= 14) {
+        minPx = 104;
+        valClass = 'text-xl sm:text-2xl';
+        topClass = 'text-xs sm:text-sm';
+        subClass = 'text-[11px]';
+      } else {
+        minPx = 88;
+        valClass = 'text-lg sm:text-xl';
+        topClass = 'text-xs';
+        subClass = 'text-[10px]';
+      }
+
+      return {
+        gridStyle: `display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, ${minPx}px), 1fr)); gap: 0.75rem; width: 100%;`,
+        valClass,
+        topClass,
+        subClass
+      };
+    }
+
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function highlightPythonLine(line) {
+      if (!line || !line.trim()) return ' ';
+
+      const tokens = [];
+      // Tokenizer matching strings, comments, keywords, builtins, function definitions, numbers, identifiers, and operators
+      const tokenRegex = /(#.*$)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(def|if|else|elif|return|for|in|while|and|or|not|is|None|True|False)\b|\b(print|range|len)\b|(?<=def\s+)([a-zA-Z_]\w*)|\b(\d+)\b|\b([a-zA-Z_]\w*)(?=\s*\()|\b([a-zA-Z_]\w*)\b|([+\-*/%=<>!:]+)|([^\s])/g;
+
+      let lastIndex = 0;
+      let match;
+      while ((match = tokenRegex.exec(line)) !== null) {
+        if (match.index > lastIndex) {
+          tokens.push(esc(line.slice(lastIndex, match.index)));
+        }
+        const [full, comment, str, kw, builtin, fnDef, num, fnCall, ident, op, punct] = match;
+        if (comment) {
+          tokens.push(`<span class="text-slate-400 italic">${esc(comment)}</span>`);
+        } else if (str) {
+          tokens.push(`<span class="text-amber-300 font-medium drop-shadow-[0_0_8px_rgba(252,211,77,0.2)]">${esc(str)}</span>`);
+        } else if (kw) {
+          tokens.push(`<span class="text-fuchsia-400 font-bold">${esc(kw)}</span>`);
+        } else if (builtin) {
+          tokens.push(`<span class="text-cyan-300 font-semibold">${esc(builtin)}</span>`);
+        } else if (fnDef) {
+          tokens.push(`<span class="text-sky-300 font-bold underline decoration-sky-400/40 underline-offset-4">${esc(fnDef)}</span>`);
+        } else if (num) {
+          tokens.push(`<span class="text-emerald-300 font-bold">${esc(num)}</span>`);
+        } else if (fnCall) {
+          tokens.push(`<span class="text-sky-300 font-semibold">${esc(fnCall)}</span>`);
+        } else if (ident) {
+          tokens.push(`<span class="text-white font-medium">${esc(ident)}</span>`);
+        } else if (op) {
+          tokens.push(`<span class="text-rose-400 font-semibold">${esc(op)}</span>`);
+        } else if (punct) {
+          tokens.push(`<span class="text-indigo-200/90">${esc(punct)}</span>`);
+        }
+        lastIndex = tokenRegex.lastIndex;
+      }
+
+      if (lastIndex < line.length) {
+        tokens.push(esc(line.slice(lastIndex)));
+      }
+      return tokens.join('');
+    }
+
+    function computeVarDiff(prevVars, nextVars) {
+      const diff = {};
+      const keys = Object.keys(nextVars || {});
+      for (const k of keys) {
+        const curVal = nextVars[k]?.val ?? '';
+        const prevVal = prevVars && prevVars[k] ? prevVars[k].val : null;
+        diff[k] = {
+          changed: prevVal === null || prevVal !== curVal,
+          prev: prevVal !== null && prevVal !== curVal ? prevVal : null
+        };
+      }
+      return diff;
+    }
+
+    function layoutRecursionTree(nodes, edges) {
+      if (!nodes || nodes.length === 0) {
+        return { width: 420, height: 220 };
+      }
+
+      const childrenMap = new Map();
+      nodes.forEach(n => childrenMap.set(n.id, []));
+      nodes.forEach(n => {
+        if (n.parentId !== null && childrenMap.has(n.parentId)) {
+          childrenMap.get(n.parentId).push(n);
+        }
+      });
+
+      const roots = nodes.filter(n => n.parentId === null);
+      const hSpacing = 74;
+      const vSpacing = 88;
+      const padX = 58;
+      const padY = 52;
+      let leafCursor = 0;
+      let maxDepth = 0;
+
+      function assignCoords(node, depth) {
+        if (depth > maxDepth) maxDepth = depth;
+        const kids = childrenMap.get(node.id) || [];
+        if (kids.length === 0) {
+          node.x = padX + leafCursor * hSpacing;
+          node.y = padY + depth * vSpacing;
+          leafCursor++;
+        } else {
+          kids.forEach(kid => assignCoords(kid, depth + 1));
+          const first = kids[0];
+          const last = kids[kids.length - 1];
+          node.x = (first.x + last.x) / 2;
+          node.y = padY + depth * vSpacing;
+        }
+      }
+
+      roots.forEach(root => assignCoords(root, 0));
+
+      const width = Math.max(480, padX * 2 + Math.max(0, leafCursor - 1) * hSpacing);
+      const height = Math.max(260, padY * 2 + maxDepth * vSpacing);
+      return { width, height };
+    }
+
+    /**
+     * 1. NAIVE RECURSION TRACE GENERATOR (Single direct call: print(fib(n)))
+     * 1: def fib(n):
+     * 2:     if n <= 1:
+     * 3:         return n
+     * 4:     return fib(n - 1) + fib(n - 2)
+     * 5:
+     * 6: print(fib(5))
+     */
+    function generateNaiveTrace(inputN) {
+      const steps = [];
+      let prevVars = null;
+      let stdout = '';
+      let allNodes = [];
+      let allEdges = [];
+      let nodeCounter = 0;
+      let callCounts = {};
+      let totalCalls = 0;
+      let duplicateCalls = 0;
+
+      function pushStep(line, explanation, activeVars, highlightNodeId = null, activeEdge = null) {
+        const mergedVars = {
+          target_n: { val: String(inputN) },
+          ...activeVars,
+          total_calls: { val: String(totalCalls) },
+          redundant_calls: { val: String(duplicateCalls) }
+        };
+        const varDiff = computeVarDiff(prevVars, mergedVars);
+        prevVars = JSON.parse(JSON.stringify(mergedVars));
+
+        const nodesCopy = allNodes.map(n => ({ ...n }));
+        const edgesCopy = allEdges.map(e => ({ ...e }));
+        const dims = layoutRecursionTree(nodesCopy, edgesCopy);
+
+        steps.push({
+          line,
+          explanation,
+          vars: mergedVars,
+          varDiff,
+          stdout,
+          visual: {
+            nodes: nodesCopy,
+            edges: edgesCopy,
+            dims,
+            highlightNodeId,
+            activeEdge,
+            totalCalls,
+            duplicateCalls
+          }
+        });
+      }
+
+      function fib(k, parentId) {
+        totalCalls++;
+        const id = ++nodeCounter;
+        const prior = callCounts[k] || 0;
+        callCounts[k] = prior + 1;
+        const isDuplicate = prior > 0;
+        if (isDuplicate) duplicateCalls++;
+
+        const nodeObj = {
+          id,
+          parentId,
+          arg: k,
+          status: 'active', // active | waiting | returned
+          result: null,
+          isDuplicate,
+          callIndex: prior + 1,
+          isNew: true
+        };
+        allNodes.push(nodeObj);
+        if (parentId !== null) {
+          allEdges.push({ from: parentId, to: id });
+        }
+
+        pushStep(
+          1,
+          isDuplicate
+            ? `New stack frame created for fib(${k}). Notice the red badge: we have ALREADY solved fib(${k}) ${prior} time(s) before, but without memory we recompute its entire subtree from scratch!`
+            : `New stack frame created for fib(${k}). This is the first time we are solving subproblem n = ${k}.`,
+          { n: { val: String(k) } },
+          id,
+          parentId !== null ? { from: parentId, to: id } : null
+        );
+        nodeObj.isNew = false;
+
+        pushStep(
+          2,
+          `Base-case guard check: Is n <= 1 (${k} <= 1)? ${k <= 1 ? 'Yes (True) — we hit a leaf node where the answer is known immediately.' : 'No (False) — we must break this problem down into two smaller subproblems.'}`,
+          { n: { val: String(k) } },
+          id
+        );
+
+        if (k <= 1) {
+          nodeObj.status = 'returned';
+          nodeObj.result = k;
+          pushStep(
+            3,
+            `Base case hit! By definition, fib(${k}) = ${k}. Pop this stack frame and return ${k} back up to its caller.`,
+            { n: { val: String(k) }, return_val: { val: String(k) } },
+            id
+          );
+          return k;
+        }
+
+        nodeObj.status = 'waiting';
+        pushStep(
+          4,
+          `Python evaluates expressions left-to-right: pause fib(${k}) in 'waiting' state and first call the left child fib(${k - 1}).`,
+          { n: { val: String(k) } },
+          id
+        );
+
+        const left = fib(k - 1, id);
+
+        nodeObj.status = 'active';
+        pushStep(
+          4,
+          `Left branch finished! fib(${k - 1}) returned ${left} to fib(${k}). Now we must evaluate the right child fib(${k - 2}).`,
+          { n: { val: String(k) }, 'fib(n-1)': { val: String(left) } },
+          id
+        );
+
+        nodeObj.status = 'waiting';
+        const right = fib(k - 2, id);
+
+        const total = left + right;
+        nodeObj.status = 'returned';
+        nodeObj.result = total;
+        pushStep(
+          4,
+          `Both subproblems resolved for fib(${k}): fib(${k - 1}) + fib(${k - 2}) = ${left} + ${right} = ${total}. Return ${total} up the tree.`,
+          {
+            n: { val: String(k) },
+            'fib(n-1)': { val: String(left) },
+            'fib(n-2)': { val: String(right) },
+            return_val: { val: String(total) }
+          },
+          id
+        );
+
+        return total;
+      }
+
+      pushStep(6, `Program starts at the top-level call: evaluate fib(${inputN}) and pass its final return value to print().`, {});
+      const ans = fib(inputN, null);
+      stdout = String(ans);
+      pushStep(
+        6,
+        `Execution finished! fib(${inputN}) = ${ans} is printed to stdout. Notice it took ${totalCalls} function calls (${duplicateCalls} were duplicate work!).`,
+        { final_answer: { val: String(ans) } }
+      );
+
+      return steps;
+    }
+
+    /**
+     * 2. MEMOIZATION TRACE GENERATOR (Single direct call: print(fib(n)))
+     * 1: memo = {}
+     * 2:
+     * 3: def fib(n):
+     * 4:     if n in memo:
+     * 5:         return memo[n]
+     * 6:     if n <= 1:
+     * 7:         return n
+     * 8:     memo[n] = fib(n - 1) + fib(n - 2)
+     * 9:     return memo[n]
+     * 10:
+     * 11: print(fib(5))
+     */
+    function generateMemoTrace(inputN) {
+      const steps = [];
+      let prevVars = null;
+      let stdout = '';
+      let allNodes = [];
+      let allEdges = [];
+      let nodeCounter = 0;
+      let memo = {};
+      let totalCalls = 0;
+      let cacheHits = 0;
+
+      function formatMemoDict() {
+        const keys = Object.keys(memo).sort((a, b) => Number(a) - Number(b));
+        return `{${keys.map(k => `${k}: ${memo[k]}`).join(', ')}}`;
+      }
+
+      function pushStep(line, explanation, activeVars, highlightNodeId = null, activeMemoKey = null, memoEvent = null) {
+        const mergedVars = {
+          target_n: { val: String(inputN) },
+          ...activeVars,
+          memo: { val: formatMemoDict() },
+          total_calls: { val: String(totalCalls) },
+          cache_hits: { val: String(cacheHits) }
+        };
+        const varDiff = computeVarDiff(prevVars, mergedVars);
+        prevVars = JSON.parse(JSON.stringify(mergedVars));
+
+        const nodesCopy = allNodes.map(n => ({ ...n }));
+        const edgesCopy = allEdges.map(e => ({ ...e }));
+        const dims = layoutRecursionTree(nodesCopy, edgesCopy);
+
+        steps.push({
+          line,
+          explanation,
+          vars: mergedVars,
+          varDiff,
+          stdout,
+          visual: {
+            nodes: nodesCopy,
+            edges: edgesCopy,
+            dims,
+            highlightNodeId,
+            memo: { ...memo },
+            activeMemoKey,
+            memoEvent,
+            maxKey: Math.max(inputN, 1),
+            totalCalls,
+            cacheHits
+          }
+        });
+      }
+
+      pushStep(1, `Create an empty hash map (Python dict) memo = {} to remember answers we have already computed, giving O(1) lookup later.`, {});
+      pushStep(11, `Program starts at top-level call: invoke fib(${inputN}) using our memoized function and print the result.`, {});
+
+      function fib(k, parentId) {
+        totalCalls++;
+        const id = ++nodeCounter;
+        const isHit = Object.prototype.hasOwnProperty.call(memo, k);
+
+        const nodeObj = {
+          id,
+          parentId,
+          arg: k,
+          status: 'active',
+          result: null,
+          isCacheHit: false,
+          isNew: true
+        };
+        allNodes.push(nodeObj);
+        if (parentId !== null) {
+          allEdges.push({ from: parentId, to: id });
+        }
+
+        pushStep(3, `Enter function frame fib(${k}). Before doing any heavy recursion, we will check our memo dictionary first.`, { n: { val: String(k) } }, id);
+        nodeObj.isNew = false;
+
+        pushStep(
+          4,
+          `Cache lookup: Is key ${k} already inside memo? ${isHit ? `YES — Cache Hit! memo[${k}] = ${memo[k]} was saved earlier.` : `NO — Cache Miss (${k} is not in memo yet, so we must compute it once).`}`,
+          { n: { val: String(k) } },
+          id,
+          isHit ? k : null,
+          isHit ? 'hit' : null
+        );
+
+        if (isHit) {
+          cacheHits++;
+          nodeObj.status = 'cache_hit';
+          nodeObj.isCacheHit = true;
+          nodeObj.result = memo[k];
+          pushStep(
+            5,
+            `Subtree pruned! Instead of branching further, immediately return cached memo[${k}] = ${memo[k]} in O(1) constant time.`,
+            { n: { val: String(k) }, return_val: { val: String(memo[k]) } },
+            id,
+            k,
+            'hit'
+          );
+          return memo[k];
+        }
+
+        pushStep(
+          6,
+          `Base-case check: Is n <= 1 (${k} <= 1)? ${k <= 1 ? 'Yes (True) — return n directly.' : 'No (False) — recursively solve subproblems and store the sum.'}`,
+          { n: { val: String(k) } },
+          id
+        );
+
+        if (k <= 1) {
+          nodeObj.status = 'returned';
+          nodeObj.result = k;
+          pushStep(
+            7,
+            `Base case reached: return ${k} for fib(${k}).`,
+            { n: { val: String(k) }, return_val: { val: String(k) } },
+            id
+          );
+          return k;
+        }
+
+        nodeObj.status = 'waiting';
+        pushStep(
+          8,
+          `Pause fib(${k}) and recursively solve left subproblem fib(${k - 1}) first so we can store the result in memo[${k}].`,
+          { n: { val: String(k) } },
+          id
+        );
+
+        const left = fib(k - 1, id);
+
+        nodeObj.status = 'active';
+        pushStep(
+          8,
+          `Back in fib(${k}): left call fib(${k - 1}) returned ${left}. Now call right subproblem fib(${k - 2}) (likely already cached!).`,
+          { n: { val: String(k) }, 'fib(n-1)': { val: String(left) } },
+          id
+        );
+
+        nodeObj.status = 'waiting';
+        const right = fib(k - 2, id);
+
+        const sum = left + right;
+        memo[k] = sum;
+        nodeObj.status = 'returned';
+        nodeObj.result = sum;
+
+        pushStep(
+          8,
+          `Save into cache: memo[${k}] = ${left} + ${right} = ${sum}. Any future call to fib(${k}) will now return ${sum} instantly!`,
+          { n: { val: String(k) }, 'fib(n-1)': { val: String(left) }, 'fib(n-2)': { val: String(right) } },
+          id,
+          k,
+          'store'
+        );
+
+        pushStep(
+          9,
+          `Return the newly cached value memo[${k}] = ${sum} up to the parent frame.`,
+          { n: { val: String(k) }, return_val: { val: String(sum) } },
+          id,
+          k,
+          null
+        );
+
+        return sum;
+      }
+
+      const ans = fib(inputN, null);
+      stdout = String(ans);
+      pushStep(
+        11,
+        `Execution finished! fib(${inputN}) = ${ans} printed in just ${totalCalls} total calls (${cacheHits} instant O(1) cache hits — exponential explosion eliminated!).`,
+        { final_answer: { val: String(ans) } }
+      );
+
+      return steps;
+    }
+
+    /**
+     * 3. ITERATIVE DYNAMIC LIST (append) TRACE GENERATOR
+     * 1: n = 10
+     * 2: fib = [0, 1]
+     * 3:
+     * 4: for i in range(2, n):
+     * 5:     fib.append(fib[i - 1] + fib[i - 2])
+     * 6:
+     * 7: print(fib[:n])
+     */
+    function generateDynamicListTrace(inputN) {
+      const steps = [];
+      let prevVars = null;
+      let stdout = '';
+
+      function cpythonListCapacity(len) {
+        if (len <= 2) return 2;
+        if (len <= 4) return 4;
+        if (len <= 8) return 8;
+        if (len <= 16) return 16;
+        return 32;
+      }
+
+      function pushStep(line, explanation, stateVars, visualState) {
+        const varDiff = computeVarDiff(prevVars, stateVars);
+        prevVars = JSON.parse(JSON.stringify(stateVars));
+        steps.push({
+          line,
+          explanation,
+          vars: stateVars,
+          varDiff,
+          stdout,
+          visual: visualState
+        });
+      }
+
+      pushStep(
+        1,
+        `Store the target count of Fibonacci numbers we want to generate: n = ${inputN}.`,
+        { n: { val: String(inputN) } },
+        { array: [], capacity: 0, readIndices: [], writeIndex: -1, resized: false, sliceEnd: null }
+      );
+
+      let fib = [0, 1];
+      let cap = cpythonListCapacity(fib.length);
+      pushStep(
+        2,
+        `Seed the Python list with the first two base terms: fib = [0, 1] (current length = 2, underlying heap buffer capacity = ${cap}).`,
+        { n: { val: String(inputN) }, fib: { val: '[0, 1]' }, len: { val: '2' }, capacity: { val: String(cap) } },
+        { array: [...fib], capacity: cap, readIndices: [], writeIndex: -1, resized: false, sliceEnd: null }
+      );
+
+      if (inputN <= 2) {
+        pushStep(
+          4,
+          `Because n = ${inputN} <= 2, range(2, ${inputN}) produces zero iterations — the loop is skipped completely.`,
+          { n: { val: String(inputN) }, fib: { val: '[0, 1]' }, len: { val: '2' }, capacity: { val: String(cap) } },
+          { array: [...fib], capacity: cap, readIndices: [], writeIndex: -1, resized: false, sliceEnd: null }
+        );
+      } else {
+        for (let i = 2; i < inputN; i++) {
+          pushStep(
+            4,
+            `For-loop iteration i = ${i}: look back at the previous two elements fib[${i - 1}] and fib[${i - 2}] to compute the next term.`,
+            { n: { val: String(inputN) }, i: { val: String(i) }, fib: { val: `[${fib.join(', ')}]` }, len: { val: String(fib.length) }, capacity: { val: String(cap) } },
+            { array: [...fib], capacity: cap, readIndices: [i - 1, i - 2], writeIndex: -1, resized: false, sliceEnd: null }
+          );
+
+          const prevCap = cap;
+          const nextVal = fib[i - 1] + fib[i - 2];
+          fib.push(nextVal);
+          cap = cpythonListCapacity(fib.length);
+          const resized = cap > prevCap;
+
+          pushStep(
+            5,
+            `Sum fib[${i - 1}] (${fib[i - 1]}) + fib[${i - 2}] (${fib[i - 2]}) = ${nextVal} and append() to list.${resized ? ` Notice: buffer hit full capacity (${prevCap}), so Python allocated a larger block (${prevCap} → ${cap} slots) and copied elements!` : ` Fits inside pre-reserved capacity (${fib.length}/${cap}).`}`,
+            {
+              n: { val: String(inputN) },
+              i: { val: String(i) },
+              'fib[i-1]': { val: String(fib[i - 1]) },
+              'fib[i-2]': { val: String(fib[i - 2]) },
+              appended: { val: String(nextVal) },
+              fib: { val: `[${fib.join(', ')}]` },
+              len: { val: String(fib.length) },
+              capacity: { val: String(cap) }
+            },
+            { array: [...fib], capacity: cap, readIndices: [i - 1, i - 2], writeIndex: i, resized, sliceEnd: null }
+          );
+        }
+      }
+
+      const sliced = fib.slice(0, inputN);
+      stdout = `[${sliced.join(', ')}]`;
+      pushStep(
+        7,
+        `Slice fib[:${inputN}] (handles n = 0 or n = 1 safely too!) and print the resulting list: ${stdout}.`,
+        {
+          n: { val: String(inputN) },
+          fib: { val: `[${fib.join(', ')}]` },
+          'fib[:n]': { val: stdout },
+          len: { val: String(fib.length) },
+          capacity: { val: String(cap) }
+        },
+        { array: [...fib], capacity: cap, readIndices: [], writeIndex: -1, resized: false, sliceEnd: inputN }
+      );
+
+      return steps;
+    }
+
+    /**
+     * 4. DP TABULATION (PRE-ALLOCATED) TRACE GENERATOR
+     * 1: n = 10
+     * 2: dp = [0] * n
+     * 3: dp[1] = 1
+     * 4:
+     * 5: for i in range(2, n):
+     * 6:     dp[i] = dp[i - 1] + dp[i - 2]
+     * 7:
+     * 8: print(*dp[:n])
+     */
+    function generateTabulationTrace(inputN) {
+      const steps = [];
+      let prevVars = null;
+      let stdout = '';
+
+      function pushStep(line, explanation, stateVars, visualState) {
+        const varDiff = computeVarDiff(prevVars, stateVars);
+        prevVars = JSON.parse(JSON.stringify(stateVars));
+        steps.push({
+          line,
+          explanation,
+          vars: stateVars,
+          varDiff,
+          stdout,
+          visual: visualState
+        });
+      }
+
+      pushStep(
+        1,
+        `Define the DP table size n = ${inputN} so we can reserve all memory upfront in one step.`,
+        { n: { val: String(inputN) } },
+        { dp: [], filled: [], readIndices: [], writeIndex: -1, note: null }
+      );
+
+      if (inputN === 0) {
+        pushStep(
+          2,
+          `Pre-allocate dp = [0] * 0 → [] (0 slots).`,
+          { n: { val: '0' }, dp: { val: '[]' } },
+          { dp: [], filled: [], readIndices: [], writeIndex: -1, note: 'Edge case n = 0: dp is empty; dp[1] assignment is skipped.' }
+        );
+        pushStep(
+          8,
+          `Unpack *dp[:0] → empty output.`,
+          { n: { val: '0' }, dp: { val: '[]' } },
+          { dp: [], filled: [], readIndices: [], writeIndex: -1, note: null }
+        );
+        return steps;
+      }
+
+      let dp = new Array(inputN).fill(0);
+      let filled = new Array(inputN).fill(false);
+      filled[0] = true;
+
+      pushStep(
+        2,
+        `Pre-allocate dp = [0] * ${inputN}: reserves all ${inputN} contiguous slots in a single memory allocation — zero dynamic resizing later!`,
+        { n: { val: String(inputN) }, dp: { val: `[${dp.join(', ')}]` } },
+        { dp: [...dp], filled: [...filled], readIndices: [], writeIndex: -1, note: null }
+      );
+
+      if (inputN === 1) {
+        pushStep(
+          3,
+          `Edge case n = 1: dp has length 1, so dp[1] is guarded to prevent IndexError.`,
+          { n: { val: '1' }, dp: { val: '[0]' } },
+          { dp: [...dp], filled: [...filled], readIndices: [], writeIndex: -1, note: 'Edge case n = 1: only dp[0] = 0 exists.' }
+        );
+      } else {
+        dp[1] = 1;
+        filled[1] = true;
+        pushStep(
+          3,
+          `Initialize base case dp[1] = 1 directly via O(1) index assignment (dp[0] is already 0 from pre-allocation).`,
+          { n: { val: String(inputN) }, dp: { val: `[${dp.join(', ')}]` } },
+          { dp: [...dp], filled: [...filled], readIndices: [], writeIndex: 1, note: null }
+        );
+
+        if (inputN === 2) {
+          pushStep(
+            5,
+            `Since n = 2, range(2, 2) is empty — bottom-up loop finishes immediately.`,
+            { n: { val: '2' }, dp: { val: '[0, 1]' } },
+            { dp: [...dp], filled: [...filled], readIndices: [], writeIndex: -1, note: null }
+          );
+        } else {
+          for (let i = 2; i < inputN; i++) {
+            pushStep(
+              5,
+              `Bottom-up DP iteration i = ${i}: read the two already-solved subproblems dp[${i - 1}] and dp[${i - 2}].`,
+              { n: { val: String(inputN) }, i: { val: String(i) }, dp: { val: `[${dp.join(', ')}]` } },
+              { dp: [...dp], filled: [...filled], readIndices: [i - 1, i - 2], writeIndex: -1, note: null }
+            );
+
+            dp[i] = dp[i - 1] + dp[i - 2];
+            filled[i] = true;
+            pushStep(
+              6,
+              `Fill DP state dp[${i}] = dp[${i - 1}] (${dp[i - 1]}) + dp[${i - 2}] (${dp[i - 2]}) = ${dp[i]} directly into pre-allocated slot ${i}.`,
+              {
+                n: { val: String(inputN) },
+                i: { val: String(i) },
+                'dp[i-1]': { val: String(dp[i - 1]) },
+                'dp[i-2]': { val: String(dp[i - 2]) },
+                'dp[i]': { val: String(dp[i]) },
+                dp: { val: `[${dp.join(', ')}]` }
+              },
+              { dp: [...dp], filled: [...filled], readIndices: [i - 1, i - 2], writeIndex: i, note: null }
+            );
+          }
+        }
+      }
+
+      stdout = dp.slice(0, inputN).join(' ');
+      pushStep(
+        8,
+        `Use Python's unpacking operator *dp[:${inputN}] to pass all elements as space-separated arguments to print(): "${stdout}".`,
+        { n: { val: String(inputN) }, dp: { val: `[${dp.join(', ')}]` } },
+        { dp: [...dp], filled: [...filled], readIndices: [], writeIndex: -1, note: null }
+      );
+
+      return steps;
+    }
+
+    /**
+     * 5. SPACE-OPTIMIZED TABULATION (WITH curr) TRACE GENERATOR
+     * 1: n = 10
+     * 2: prev2, prev1 = 0, 1
+     * 3:
+     * 4: for i in range(n):
+     * 5:     print(prev2, end=" ")
+     * 6:     curr = prev1 + prev2
+     * 7:     prev2 = prev1
+     * 8:     prev1 = curr
+     */
+    function generateSpaceOptCurrTrace(inputN) {
+      const steps = [];
+      let prevVars = null;
+      let stdout = '';
+
+      const refSeq = [];
+      let rA = 0, rB = 1;
+      for (let k = 0; k < Math.max(inputN + 2, 2); k++) {
+        refSeq.push(rA);
+        const nxt = rA + rB;
+        rA = rB;
+        rB = nxt;
+      }
+
+      function pushStep(line, explanation, stateVars, visualState) {
+        const varDiff = computeVarDiff(prevVars, stateVars);
+        prevVars = JSON.parse(JSON.stringify(stateVars));
+        steps.push({
+          line,
+          explanation,
+          vars: stateVars,
+          varDiff,
+          stdout,
+          visual: { refSeq, inputN, ...visualState }
+        });
+      }
+
+      pushStep(
+        1,
+        `Set target count n = ${inputN}. Notice we allocate NO array or DP table — memory stays strictly O(1) constant!`,
+        { n: { val: String(inputN) } },
+        { prev2: null, prev1: null, curr: null, windowIdx: -1, activeStage: 'init_n', opLabel: 'n initialized' }
+      );
+
+      let prev2 = 0;
+      let prev1 = 1;
+      let curr = null;
+
+      pushStep(
+        2,
+        `Initialize our two sliding-window variables: prev2 = 0 (represents F(0)) and prev1 = 1 (represents F(1)).`,
+        { n: { val: String(inputN) }, prev2: { val: '0' }, prev1: { val: '1' }, curr: { val: 'None' } },
+        { prev2, prev1, curr, windowIdx: 0, activeStage: 'init_regs', opLabel: 'prev2 = 0, prev1 = 1' }
+      );
+
+      if (inputN === 0) {
+        pushStep(
+          4,
+          `n = 0: range(0) is empty — loop exits immediately.`,
+          { n: { val: '0' }, prev2: { val: '0' }, prev1: { val: '1' }, curr: { val: 'None' } },
+          { prev2, prev1, curr, windowIdx: 0, activeStage: 'done', opLabel: 'Complete' }
+        );
+        return steps;
+      }
+
+      for (let i = 0; i < inputN; i++) {
+        pushStep(
+          4,
+          `Loop pass i = ${i} (generating term ${i + 1} of ${inputN}). Currently prev2 holds F(${i}) = ${prev2}.`,
+          { n: { val: String(inputN) }, i: { val: String(i) }, prev2: { val: String(prev2) }, prev1: { val: String(prev1) }, curr: { val: curr === null ? 'None' : String(curr) } },
+          { prev2, prev1, curr, windowIdx: i, activeStage: 'loop', opLabel: `i = ${i}` }
+        );
+
+        stdout += (stdout ? ' ' : '') + prev2;
+        pushStep(
+          5,
+          `Print prev2 (${prev2}) to stdout before advancing our 2-element window forward.`,
+          { n: { val: String(inputN) }, i: { val: String(i) }, prev2: { val: String(prev2) }, prev1: { val: String(prev1) }, curr: { val: curr === null ? 'None' : String(curr) } },
+          { prev2, prev1, curr, windowIdx: i, activeStage: 'print', opLabel: `print(${prev2})` }
+        );
+
+        curr = prev1 + prev2;
+        pushStep(
+          6,
+          `Compute next Fibonacci term into temporary variable curr = prev1 (${prev1}) + prev2 (${prev2}) = ${curr}.`,
+          { n: { val: String(inputN) }, i: { val: String(i) }, prev2: { val: String(prev2) }, prev1: { val: String(prev1) }, curr: { val: String(curr) } },
+          { prev2, prev1, curr, windowIdx: i, activeStage: 'compute_curr', opLabel: `curr = ${prev1} + ${prev2} = ${curr}` }
+        );
+
+        prev2 = prev1;
+        pushStep(
+          7,
+          `Slide window step 1: overwrite prev2 with prev1 (${prev2}). That is why we saved the sum in curr first!`,
+          { n: { val: String(inputN) }, i: { val: String(i) }, prev2: { val: String(prev2) }, prev1: { val: String(prev1) }, curr: { val: String(curr) } },
+          { prev2, prev1, curr, windowIdx: i + 1, activeStage: 'shift_prev2', opLabel: `prev2 ← ${prev2}` }
+        );
+
+        prev1 = curr;
+        pushStep(
+          8,
+          `Slide window step 2: advance prev1 to curr (${prev1}). Now (prev2, prev1) holds (${prev2}, ${prev1}) for the next pass.`,
+          { n: { val: String(inputN) }, i: { val: String(i) }, prev2: { val: String(prev2) }, prev1: { val: String(prev1) }, curr: { val: String(curr) } },
+          { prev2, prev1, curr, windowIdx: i + 1, activeStage: 'shift_prev1', opLabel: `prev1 ← ${prev1}` }
+        );
+      }
+
+      pushStep(
+        8,
+        `Execution finished! Printed all ${inputN} terms using only 3 scalar variables (prev2, prev1, curr) — O(n) time and O(1) space.`,
+        { n: { val: String(inputN) }, prev2: { val: String(prev2) }, prev1: { val: String(prev1) }, curr: { val: curr === null ? 'None' : String(curr) } },
+        { prev2, prev1, curr, windowIdx: inputN, activeStage: 'done', opLabel: 'Complete' }
+      );
+
+      return steps;
+    }
+
+    /**
+     * 6. ITERATIVE SPACE-OPTIMIZED (TUPLE UNPACKING) TRACE GENERATOR
+     * 1: n = 10
+     * 2: a, b = 0, 1
+     * 3:
+     * 4: for _ in range(n):
+     * 5:     print(a, end=" ")
+     * 6:     a, b = b, a + b
+     */
+    function generateTupleUnpackingTrace(inputN) {
+      const steps = [];
+      let prevVars = null;
+      let stdout = '';
+
+      const refSeq = [];
+      let rA = 0, rB = 1;
+      for (let k = 0; k < Math.max(inputN + 2, 2); k++) {
+        refSeq.push(rA);
+        const nxt = rA + rB;
+        rA = rB;
+        rB = nxt;
+      }
+
+      function pushStep(line, explanation, stateVars, visualState) {
+        const varDiff = computeVarDiff(prevVars, stateVars);
+        prevVars = JSON.parse(JSON.stringify(stateVars));
+        steps.push({
+          line,
+          explanation,
+          vars: stateVars,
+          varDiff,
+          stdout,
+          visual: { refSeq, inputN, ...visualState }
+        });
+      }
+
+      pushStep(
+        1,
+        `Assign target count n = ${inputN}. This is the cleanest, most idiomatic Python solution.`,
+        { n: { val: String(inputN) } },
+        { a: null, b: null, rhsTuple: null, windowIdx: -1, phase: 'init' }
+      );
+
+      let a = 0;
+      let b = 1;
+      pushStep(
+        2,
+        `Simultaneous tuple assignment: unpack (0, 1) into a = 0 and b = 1 in a single statement.`,
+        { n: { val: String(inputN) }, a: { val: '0' }, b: { val: '1' } },
+        { a, b, rhsTuple: null, windowIdx: 0, phase: 'init_ab' }
+      );
+
+      if (inputN === 0) {
+        pushStep(
+          4,
+          `n = 0: range(0) is empty — loop exits immediately.`,
+          { n: { val: '0' }, a: { val: '0' }, b: { val: '1' } },
+          { a, b, rhsTuple: null, windowIdx: 0, phase: 'done' }
+        );
+        return steps;
+      }
+
+      for (let iter = 0; iter < inputN; iter++) {
+        pushStep(
+          4,
+          `Iteration ${iter + 1} of ${inputN} (we name the loop counter '_' as a Python convention since its value is unused).`,
+          { n: { val: String(inputN) }, _: { val: String(iter) }, a: { val: String(a) }, b: { val: String(b) } },
+          { a, b, rhsTuple: null, windowIdx: iter, phase: 'loop' }
+        );
+
+        stdout += (stdout ? ' ' : '') + a;
+        pushStep(
+          5,
+          `Print current Fibonacci term a = ${a} followed by a space (end=" ").`,
+          { n: { val: String(inputN) }, _: { val: String(iter) }, a: { val: String(a) }, b: { val: String(b) } },
+          { a, b, rhsTuple: null, windowIdx: iter, phase: 'print' }
+        );
+
+        const nextA = b;
+        const nextB = a + b;
+        pushStep(
+          6,
+          `Step 1 of a, b = b, a + b: Python completely evaluates the right-hand side tuple (b, a + b) = (${b}, ${a} + ${b}) = (${nextA}, ${nextB}) on the evaluation stack BEFORE modifying 'a' or 'b'.`,
+          {
+            n: { val: String(inputN) },
+            _: { val: String(iter) },
+            a: { val: String(a) },
+            b: { val: String(b) },
+            'stack_tuple': { val: `(${nextA}, ${nextB})` }
+          },
+          { a, b, rhsTuple: [nextA, nextB], windowIdx: iter, phase: 'eval_rhs' }
+        );
+
+        a = nextA;
+        b = nextB;
+        pushStep(
+          6,
+          `Step 2 of a, b = b, a + b: Python unpacks the stack tuple into a = ${a} and b = ${b} atomically — eliminating the need for a third 'curr' variable!`,
+          { n: { val: String(inputN) }, _: { val: String(iter) }, a: { val: String(a) }, b: { val: String(b) } },
+          { a, b, rhsTuple: null, windowIdx: iter + 1, phase: 'unpacked' }
+        );
+      }
+
+      pushStep(
+        6,
+        `Execution finished! Optimal Pythonic solution achieved: O(n) linear time, O(1) constant space, and clean tuple unpacking.`,
+        { n: { val: String(inputN) }, a: { val: String(a) }, b: { val: String(b) } },
+        { a, b, rhsTuple: null, windowIdx: inputN, phase: 'done' }
+      );
+
+      return steps;
+    }
+
+    /**
+     * ============================================================================
+     * APPROACH CONFIGURATIONS
+     * ============================================================================
+     */
+    const APPROACHES = [
+      {
+        id: 1,
+        num: '01',
+        title: 'Naive Recursion',
+        time: 'O(2ⁿ)',
+        space: 'O(n)',
+        accent: 'rose',
+        why: 'Every non-base call splits into two recursive calls, forming a binary tree that solves the exact same subproblems over and over. Watch the red 2×/3× badges multiply as n grows.',
+        beginnerAnalogy: 'Imagine asking two friends to calculate a math problem for you, and each of them asks two more friends—without anyone writing down the answers. Everyone ends up doing the exact same homework dozens of times!',
+        keyTakeaway: 'Clean and reads directly like the math formula, but practically unusable for large inputs (fib(50) would take over a quadrillion operations!).',
+        interviewQ: 'Why is naive recursive Fibonacci O(2ⁿ) time, and why is its space O(n) instead of O(2ⁿ)?',
+        interviewA: 'Each call branches into 2 smaller calls down a tree of depth n, creating roughly 2ⁿ total calls (exponential time). However, the computer only explores one branch at a time—reusing memory once a branch finishes—so at most n function frames sit on the Call Stack simultaneously (O(n) space).',
+        defaultN: 5,
+        minN: 0,
+        maxN: 10,
+        warnThreshold: 6,
+        code: [
+          'def fib(n):',
+          '    if n <= 1:',
+          '        return n',
+          '    return fib(n - 1) + fib(n - 2)',
+          '',
+          'print(fib(5))'
+        ],
+        buildTrace: (n) => generateNaiveTrace(n)
+      },
+      {
+        id: 2,
+        num: '02',
+        title: 'Dynamic Programming: Memoization',
+        time: 'O(n)',
+        space: 'O(n)',
+        accent: 'amber',
+        why: 'Top-down DP: stores each solved subproblem in memo{} so repeated calls return immediately in O(1) time (golden cache hits), collapsing the exponential tree into a linear spine while still using O(n) call-stack depth.',
+        beginnerAnalogy: 'Like keeping a sticky-note pad (memo{}) on your desk. The first time someone asks for fib(3), you solve it and write "3 → 2" on a sticky note. The next time anyone asks for fib(3), you glance at the note and answer in 1 second!',
+        keyTakeaway: 'Trades a tiny bit of memory (a dictionary) to turn an impossibly slow exponential algorithm into a lightning-fast linear one.',
+        interviewQ: 'How does Memoization improve naive recursion, and what limitation still remains?',
+        interviewA: 'By caching each subproblem 0..n in a hash map, every unique state is computed only once and subsequent lookups take O(1) time—reducing time from O(2ⁿ) to O(n). However, because it is still recursive (top-down), it still consumes O(n) call-stack frames and can hit Python’s recursion depth limit for huge n.',
+        defaultN: 5,
+        minN: 0,
+        maxN: 18,
+        warnThreshold: 14,
+        code: [
+          'memo = {}',
+          '',
+          'def fib(n):',
+          '    if n in memo:',
+          '        return memo[n]',
+          '    if n <= 1:',
+          '        return n',
+          '    memo[n] = fib(n - 1) + fib(n - 2)',
+          '    return memo[n]',
+          '',
+          'print(fib(5))'
+        ],
+        buildTrace: (n) => generateMemoTrace(n)
+      },
+      {
+        id: 3,
+        num: '03',
+        title: 'Iterative Loop using Dynamic List (append)',
+        time: 'O(n)',
+        space: 'O(n)',
+        accent: 'sky',
+        why: 'Eliminates recursion and call-stack overhead by building bottom-up in a loop. Slightly slower than pre-allocated DP because Python periodically over-allocates and copies the underlying list buffer when append() exceeds capacity.',
+        beginnerAnalogy: 'Instead of starting from the top and asking questions downward, you start from day 0 and day 1 and write each day’s number into an expanding notebook—occasionally having to buy a bigger notebook and copy old pages over when it fills up.',
+        keyTakeaway: 'Switching from recursion to a simple for-loop eliminates Call Stack overflow risks completely.',
+        interviewQ: 'What happens under the hood in Python when you repeatedly call list.append() in a loop?',
+        interviewA: 'Python lists are dynamic arrays. When the internal buffer runs out of capacity, append() allocates a larger contiguous block (roughly ~1.125× bigger) and copies existing references over. While each append is O(1) amortized, periodic resizing adds minor memory reallocation overhead.',
+        defaultN: 8,
+        minN: 0,
+        maxN: 24,
+        warnThreshold: null,
+        hasModeToggle: false,
+        code: [
+          'n = 10',
+          'fib = [0, 1]',
+          '',
+          'for i in range(2, n):',
+          '    fib.append(fib[i - 1] + fib[i - 2])',
+          '',
+          'print(fib[:n])'
+        ],
+        buildTrace: (n) => generateDynamicListTrace(n)
+      },
+      {
+        id: 4,
+        num: '04',
+        title: 'Dynamic Programming: Tabulation (Pre-allocated)',
+        time: 'O(n)',
+        space: 'O(n)',
+        accent: 'indigo',
+        why: 'Bottom-up DP: [0] * n reserves the entire contiguous memory block upfront in one single allocation, avoiding dynamic list resizing while filling the table iteratively from index 2 to n - 1.',
+        beginnerAnalogy: 'Knowing in advance that you have 10 guests coming, you set out a row of 10 empty plates all at once ([0] * n) and fill them one by one from left to right—no rearranging chairs mid-party!',
+        keyTakeaway: 'Classic textbook Bottom-Up Dynamic Programming: predictable, zero recursion overhead, and zero dynamic array resizing.',
+        interviewQ: 'What is the difference between Top-Down (Memoization) and Bottom-Up (Tabulation) Dynamic Programming?',
+        interviewA: 'Top-Down starts at the target problem fib(n) and recurses downward, caching results lazily on demand. Bottom-Up starts at the smallest base cases (dp[0], dp[1]) and iteratively fills an array up to n—avoiding function-call stack overhead and dynamic resizing.',
+        defaultN: 8,
+        minN: 0,
+        maxN: 24,
+        warnThreshold: null,
+        hasModeToggle: false,
+        code: [
+          'n = 10',
+          'dp = [0] * n',
+          'dp[1] = 1',
+          '',
+          'for i in range(2, n):',
+          '    dp[i] = dp[i - 1] + dp[i - 2]',
+          '',
+          'print(*dp[:n])'
+        ],
+        buildTrace: (n) => generateTabulationTrace(n)
+      },
+      {
+        id: 5,
+        num: '05',
+        title: 'Dynamic Programming: Tabulation Space-Optimized (with curr)',
+        time: 'O(n)',
+        space: 'O(1)',
+        accent: 'teal',
+        why: 'Key insight: dp[i] only ever depends on the previous two values! By keeping just prev2 and prev1 (plus a temporary curr variable during the shift), we shrink memory from O(n) to O(1) constant space.',
+        beginnerAnalogy: 'To take your next step forward on a staircase, you only care about the two steps right beneath your feet—you don’t need to carry a map of the first 1,000 stairs in your backpack!',
+        keyTakeaway: 'Whenever a DP formula only looks back k steps (here k = 2), you can throw away the array and keep only k variables.',
+        interviewQ: 'How do you optimize the space complexity of DP Fibonacci from O(n) down to O(1)?',
+        interviewA: 'Notice that computing dp[i] only ever reads dp[i-1] and dp[i-2]; older values are never needed again. By replacing the entire dp array with two rolling variables (prev2, prev1) and a temporary sum (curr), memory stays constant O(1) even if n = 1,000,000.',
+        defaultN: 8,
+        minN: 0,
+        maxN: 24,
+        warnThreshold: null,
+        hasModeToggle: false,
+        code: [
+          'n = 10',
+          'prev2, prev1 = 0, 1',
+          '',
+          'for i in range(n):',
+          '    print(prev2, end=" ")',
+          '    curr = prev1 + prev2',
+          '    prev2 = prev1',
+          '    prev1 = curr'
+        ],
+        buildTrace: (n) => generateSpaceOptCurrTrace(n)
+      },
+      {
+        id: 6,
+        num: '06',
+        title: 'Iterative Loop Space-Optimized (Tuple Unpacking)',
+        time: 'O(n)',
+        space: 'O(1)',
+        accent: 'emerald',
+        why: 'The most idiomatic Python solution: a, b = b, a + b evaluates the right-hand tuple on Python’s VM stack and unpacks both registers simultaneously—achieving O(n) time and O(1) space without a third variable.',
+        beginnerAnalogy: 'Imagine holding a blue ball in your left hand (a) and a red ball in your right hand (b), and swapping them in mid-air in one smooth motion without putting either ball down on a table (curr).',
+        keyTakeaway: 'This is the gold-standard production & interview answer in Python: readable, bug-free, O(n) fast, and O(1) memory.',
+        interviewQ: 'In Python, why doesn’t `a, b = b, a + b` overwrite `a` before `a + b` is calculated?',
+        interviewA: 'Python always evaluates the entire right-hand side expression first—creating a temporary tuple `(b, a + b)` on the virtual machine’s evaluation stack using the old values of `a` and `b`—and only afterward unpacks those two values into `a` and `b` simultaneously.',
+        defaultN: 8,
+        minN: 0,
+        maxN: 24,
+        warnThreshold: null,
+        hasModeToggle: false,
+        code: [
+          'n = 10',
+          'a, b = 0, 1',
+          '',
+          'for _ in range(n):',
+          '    print(a, end=" ")',
+          '    a, b = b, a + b'
+        ],
+        buildTrace: (n) => generateTupleUnpackingTrace(n)
+      }
+    ];
+
+    /**
+     * ============================================================================
+     * VISUAL RENDERERS (CALL STACK REMOVED; SPACIOUS TREE + LUXURY DATA VIEWS)
+     * ============================================================================
+     */
+
+    // 1 & 2: Full-Width Recursion Tree (plus Memo Hash Table for Approach #2)
+    function renderRecursionTreeVisual(step, isMemo) {
+      const { nodes, edges, dims, highlightNodeId, memo, activeMemoKey, memoEvent, maxKey, totalCalls, duplicateCalls, cacheHits } = step.visual;
+
+      const nodeMap = new Map(nodes.map(n => [n.id, n]));
+      let edgesSvg = '';
+      edges.forEach(e => {
+        const p = nodeMap.get(e.from);
+        const c = nodeMap.get(e.to);
+        if (!p || !c) return;
+
+        // Smooth cubic bezier curve between parent and child
+        const midY = (p.y + c.y) / 2;
+        const pathD = `M ${p.x} ${p.y} C ${p.x} ${midY}, ${c.x} ${midY}, ${c.x} ${c.y}`;
+        const isCurrentBranch = c.id === highlightNodeId;
+
+        let stroke = 'rgba(148, 163, 184, 0.22)';
+        let strokeWidth = 1.6;
+        let extraClass = '';
+
+        if (c.isCacheHit) {
+          stroke = '#F59E0B';
+          strokeWidth = 2.2;
+        } else if (isCurrentBranch) {
+          stroke = '#38BDF8';
+          strokeWidth = 2.6;
+          extraClass = 'svg-flow-arc';
+        } else if (c.status === 'returned') {
+          stroke = 'rgba(16, 185, 129, 0.42)';
+        }
+
+        edgesSvg += `<path d="${pathD}" fill="none" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linecap="round" class="${extraClass}" />`;
+      });
+
+      let nodesSvg = '';
+      nodes.forEach(n => {
+        const isCurrent = n.id === highlightNodeId;
+        let fill = '#0F1522';
+        let stroke = 'rgba(148, 163, 184, 0.35)';
+        let textFill = '#E2E8F0';
+        let subLabel = '';
+        let badgeSvg = '';
+
+        if (n.status === 'cache_hit') {
+          fill = 'rgba(245, 158, 11, 0.22)';
+          stroke = '#F59E0B';
+          textFill = '#FDE68A';
+          subLabel = `⚡${n.result}`;
+        } else if (n.status === 'returned') {
+          fill = 'rgba(16, 185, 129, 0.18)';
+          stroke = '#10B981';
+          textFill = '#A7F3D0';
+          subLabel = `→ ${n.result}`;
+        } else if (n.status === 'waiting') {
+          fill = 'rgba(99, 102, 241, 0.16)';
+          stroke = '#818CF8';
+          textFill = '#C7D2FE';
+          subLabel = 'wait';
+        } else if (n.status === 'active') {
+          fill = 'rgba(56, 189, 248, 0.24)';
+          stroke = '#38BDF8';
+          textFill = '#E0F2FE';
+        }
+
+        // Duplicate call highlight badge in Naive Recursion (#1)
+        if (!isMemo && n.isDuplicate) {
+          if (n.status !== 'returned') {
+            stroke = '#FB7185';
+            fill = 'rgba(244, 63, 94, 0.18)';
+          }
+          badgeSvg = `
+            <g transform="translate(${n.x + 19}, ${n.y - 20})">
+              <rect x="-13" y="-9" width="26" height="18" rx="9" fill="#BE123C" stroke="#FDA4AF" stroke-width="1.2" />
+              <text x="0" y="3.5" text-anchor="middle" fill="#FFF1F2" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700">${n.callIndex}×</text>
+            </g>
+          `;
+        }
+
+        const haloSvg = isCurrent
+          ? `<circle cx="${n.x}" cy="${n.y}" r="31" fill="none" stroke="#38BDF8" stroke-width="2.2" class="svg-halo-pulse" />`
+          : '';
+
+        nodesSvg += `
+          <g class="${n.isNew ? 'svg-node-enter' : ''}">
+            ${haloSvg}
+            <circle cx="${n.x}" cy="${n.y}" r="24" fill="${fill}" stroke="${stroke}" stroke-width="${isCurrent ? 2.8 : 2}" />
+            <text x="${n.x}" y="${n.y + (subLabel ? -2 : 4.5)}" text-anchor="middle" fill="${textFill}" font-family="JetBrains Mono, monospace" font-size="13" font-weight="600">f(${n.arg})</text>
+            ${subLabel ? `<text x="${n.x}" y="${n.y + 14}" text-anchor="middle" fill="${textFill}" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700">${esc(subLabel)}</text>` : ''}
+            ${badgeSvg}
+          </g>
+        `;
+      });
+
+      // Memoization Cache Table for Approach #2
+      let memoSectionHtml = '';
+      if (isMemo) {
+        const slotCount = maxKey + 1;
+        const dyn = getDynamicGridStyle(slotCount);
+        const slots = [];
+        for (let k = 0; k <= maxKey; k++) {
+          const exists = Object.prototype.hasOwnProperty.call(memo, k);
+          const isTarget = activeMemoKey === k;
+          let slotCls = 'bg-[#070A11] border-white/[0.07] text-slate-500';
+          let pillTag = 'empty';
+
+          if (isTarget && memoEvent === 'hit') {
+            slotCls = 'anim-spring-pop bg-amber-500/20 border-amber-400 text-amber-200 shadow-[0_0_20px_rgba(245,158,11,0.22)]';
+            pillTag = '⚡ HIT';
+          } else if (isTarget && memoEvent === 'store') {
+            slotCls = 'anim-spring-pop bg-emerald-500/20 border-emerald-400 text-emerald-200 shadow-[0_0_20px_rgba(16,185,129,0.22)]';
+            pillTag = 'STORED';
+          } else if (exists) {
+            slotCls = 'bg-emerald-500/10 border-emerald-500/35 text-emerald-300';
+            pillTag = 'cached';
+          }
+
+          slots.push(`
+            <div class="w-full px-3.5 py-4 rounded-2xl border-2 font-mono flex flex-col items-center justify-center transition-all ${slotCls}">
+              <span class="${dyn.topClass} font-medium opacity-80">memo[${k}]</span>
+              <span class="${dyn.valClass} font-extrabold my-1.5">${exists ? memo[k] : '—'}</span>
+              <span class="${dyn.subClass} font-semibold uppercase tracking-wider opacity-90">${pillTag}</span>
+            </div>
+          `);
+        }
+
+        memoSectionHtml = `
+          <div class="mt-5 pt-5 border-t border-white/[0.08]">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+              <div class="flex items-center gap-3">
+                <span class="text-base font-bold uppercase tracking-wider text-slate-200">Memoization Hash Table</span>
+                <span class="px-3 py-1 rounded-lg bg-amber-500/15 border border-amber-400/30 text-sm font-mono font-semibold text-amber-300">
+                  ${cacheHits} Cache Hit${cacheHits === 1 ? '' : 's'}
+                </span>
+              </div>
+              <div class="flex items-center gap-4 text-sm text-slate-300">
+                <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-emerald-400"></span>Cached</span>
+                <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-400"></span>O(1) Hit</span>
+              </div>
+            </div>
+            <div style="${dyn.gridStyle}">${slots.join('')}</div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="sub-panel rounded-2xl p-5 flex flex-col h-full">
+          <!-- Top Legend & Live Telemetry -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3.5 mb-3.5 border-b border-white/[0.07]">
+            <div class="flex items-center gap-2.5">
+              <span class="text-sm font-semibold uppercase tracking-wider text-slate-300">Recursion Execution Tree</span>
+              <span class="px-2.5 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.08] font-mono text-xs text-slate-300">
+                ${totalCalls} Call${totalCalls === 1 ? '' : 's'}
+              </span>
+              ${!isMemo && duplicateCalls > 0 ? `
+                <span class="px-2.5 py-0.5 rounded-md bg-rose-500/15 border border-rose-400/30 font-mono text-xs text-rose-300">
+                  ${duplicateCalls} Redundant
+                </span>
+              ` : ''}
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3.5 text-xs text-slate-400">
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-400/40 border border-sky-400"></span>Active</span>
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-indigo-400/30 border border-indigo-400"></span>Waiting</span>
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400/30 border border-emerald-400"></span>Resolved</span>
+              ${isMemo
+                ? `<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400/35 border border-amber-400"></span>Cache Hit</span>`
+                : `<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500/30 border border-rose-400"></span>Duplicate (2×+)</span>`
+              }
+            </div>
+          </div>
+
+          <!-- Full-Width Responsive SVG Tree Canvas -->
+          <div class="overflow-auto min-h-[280px] max-h-[480px] flex-1 flex items-center justify-center rounded-xl bg-[#05070B] border border-white/[0.05] p-3">
+            ${nodes.length === 0
+              ? `<div class="text-sm font-mono text-slate-500 py-16">Press Play or Next to expand the recursion tree…</div>`
+              : `<svg viewBox="0 0 ${dims.width} ${dims.height}" style="width: 100%; height: auto; min-width: ${Math.min(dims.width, 460)}px; max-height: 440px;" class="select-none">${edgesSvg}${nodesSvg}</svg>`
+            }
+          </div>
+
+          ${memoSectionHtml}
+        </div>
+      `;
+    }
+
+    // 3: Dynamic Python List (`append`) & Capacity Reallocation Visualizer
+    function renderDynamicListVisual(step) {
+      const { array, capacity, readIndices, writeIndex, resized, sliceEnd } = step.visual;
+      const totalSlots = Math.max(capacity, array.length, 2);
+      const fillPct = capacity > 0 ? Math.min(100, Math.round((array.length / capacity) * 100)) : 0;
+      const dyn = getDynamicGridStyle(totalSlots);
+
+      let cellsHtml = '';
+      for (let idx = 0; idx < totalSlots; idx++) {
+        const isReserved = idx >= array.length;
+        const isRead = readIndices.includes(idx);
+        const isWrite = writeIndex === idx;
+        const isSlicedOut = sliceEnd !== null && idx >= sliceEnd && !isReserved;
+
+        let cls = 'bg-[#090D16] border-white/[0.08] text-slate-200';
+        let footer = `fib[${idx}]`;
+
+        if (isReserved) {
+          cls = 'bg-white/[0.015] border-dashed border-white/[0.10] text-slate-600';
+          footer = 'reserved';
+        } else if (isWrite) {
+          cls = 'anim-spring-pop bg-emerald-500/20 border-emerald-400 text-emerald-100 shadow-[0_0_24px_rgba(16,185,129,0.24)]';
+          footer = 'appended';
+        } else if (isRead) {
+          cls = 'bg-amber-500/20 border-amber-400 text-amber-100 shadow-[0_0_18px_rgba(245,158,11,0.18)]';
+          footer = idx === readIndices[0] ? 'fib[i-1]' : 'fib[i-2]';
+        } else if (isSlicedOut) {
+          cls = 'bg-[#090D16] border-white/[0.05] text-slate-600 opacity-45';
+          footer = 'sliced';
+        }
+
+        cellsHtml += `
+          <div class="w-full px-3.5 py-4 rounded-2xl border-2 font-mono flex flex-col items-center justify-between transition-all ${cls}">
+            <span class="${dyn.topClass} opacity-75">[${idx}]</span>
+            <span class="${dyn.valClass} font-extrabold my-1.5">${isReserved ? '∅' : array[idx]}</span>
+            <span class="${dyn.subClass} uppercase tracking-wider opacity-85">${footer}</span>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="sub-panel rounded-2xl p-5 flex flex-col justify-between h-full space-y-5">
+          <div class="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.07] pb-3.5">
+            <div>
+              <span class="text-sm font-semibold uppercase tracking-wider text-slate-300">CPython Dynamic List Buffer</span>
+              <p class="text-sm text-slate-400 mt-0.5">Solid cells hold active elements; dashed cells show over-allocated heap capacity.</p>
+            </div>
+
+            <div class="flex items-center gap-2 font-mono text-sm">
+              <span class="px-3 py-1 rounded-lg bg-sky-500/15 border border-sky-400/30 text-sky-300">
+                len = ${array.length}
+              </span>
+              <span class="px-3 py-1 rounded-lg transition-all ${
+                resized
+                  ? 'anim-spring-pop bg-rose-500/20 border border-rose-400 text-rose-200 font-bold shadow-[0_0_20px_rgba(244,63,94,0.25)]'
+                  : 'bg-white/[0.04] border border-white/[0.09] text-slate-300'
+              }">
+                cap = ${capacity}${resized ? ' · REALLOCATED!' : ''}
+              </span>
+            </div>
+          </div>
+
+          <!-- Capacity Utilization Meter -->
+          <div class="space-y-2">
+            <div class="flex justify-between text-xs font-mono text-slate-400">
+              <span>Heap Buffer Utilization</span>
+              <span>${array.length} / ${capacity} slots (${fillPct}%)</span>
+            </div>
+            <div class="h-2.5 w-full rounded-full bg-white/[0.06] overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-300 ${resized ? 'bg-gradient-to-r from-rose-500 to-amber-400' : 'bg-gradient-to-r from-sky-500 to-indigo-400'}" style="width: ${fillPct}%"></div>
+            </div>
+          </div>
+
+          <!-- Responsive Array Cells Grid -->
+          <div class="flex-1 content-start pt-1">
+            ${array.length === 0 && capacity === 0
+              ? `<div class="w-full py-12 text-center font-mono text-sm text-slate-500">Dynamic list not yet allocated…</div>`
+              : `<div style="${dyn.gridStyle}">${cellsHtml}</div>`
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    // 4: Pre-Allocated DP Tabulation Table with Parent-to-Child Addition Arcs
+    function renderTabulationVisual(step) {
+      const { dp, filled, readIndices, writeIndex, note } = step.visual;
+      const dyn = getDynamicGridStyle(dp.length);
+
+      // Render SVG flow diagram when reading/writing dp[i] = dp[i-1] + dp[i-2]
+      let formulaBanner = '';
+      if (readIndices.length === 2) {
+        const i1 = readIndices[0];
+        const i2 = readIndices[1];
+        const targetIdx = i1 + 1;
+        const sumVal = dp[i1] + dp[i2];
+        formulaBanner = `
+          <div class="flex flex-wrap items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl bg-indigo-500/10 border border-indigo-400/25 font-mono text-sm">
+            <span class="px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/30">dp[${i2}] = ${dp[i2]}</span>
+            <span class="text-slate-400 font-bold">+</span>
+            <span class="px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/30">dp[${i1}] = ${dp[i1]}</span>
+            <span class="text-indigo-300 font-bold">⟶</span>
+            <span class="px-2.5 py-0.5 rounded ${writeIndex === targetIdx ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/40 font-bold' : 'bg-white/[0.05] text-slate-300 border border-white/10'}">
+              dp[${targetIdx}] = ${sumVal}
+            </span>
+          </div>
+        `;
+      }
+
+      const cellsHtml = dp.map((val, idx) => {
+        const isRead = readIndices.includes(idx);
+        const isWrite = writeIndex === idx;
+        const isFilled = filled[idx];
+
+        let cls = 'bg-[#090D16] border-white/[0.07] text-slate-500';
+        let tag = 'init (0)';
+
+        if (isWrite) {
+          cls = 'anim-spring-pop bg-emerald-500/20 border-emerald-400 text-emerald-100 shadow-[0_0_24px_rgba(16,185,129,0.24)]';
+          tag = 'written';
+        } else if (isRead) {
+          cls = 'bg-amber-500/20 border-amber-400 text-amber-100 shadow-[0_0_18px_rgba(245,158,11,0.18)]';
+          tag = idx === readIndices[0] ? 'dp[i-1]' : 'dp[i-2]';
+        } else if (isFilled) {
+          cls = 'bg-indigo-500/12 border-indigo-400/35 text-indigo-200';
+          tag = 'solved';
+        }
+
+        return `
+          <div class="w-full px-3.5 py-4 rounded-2xl border-2 font-mono flex flex-col items-center justify-between transition-all ${cls}">
+            <span class="${dyn.topClass} opacity-75">dp[${idx}]</span>
+            <span class="${dyn.valClass} font-extrabold my-1.5">${val}</span>
+            <span class="${dyn.subClass} uppercase tracking-wider opacity-85">${tag}</span>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="sub-panel rounded-2xl p-5 flex flex-col justify-between h-full space-y-5">
+          <div class="flex flex-wrap items-start justify-between gap-2 border-b border-white/[0.07] pb-3.5">
+            <div>
+              <span class="text-sm font-semibold uppercase tracking-wider text-slate-300">Pre-Allocated DP Table</span>
+              <p class="text-sm text-slate-400 mt-0.5">Single-shot <span class="font-mono text-indigo-300">[0] * n</span> memory allocation — zero resizing overhead.</p>
+            </div>
+            <span class="px-3 py-1 rounded-lg bg-indigo-500/15 border border-indigo-400/30 font-mono text-sm text-indigo-300">
+              O(1) Direct Indexing
+            </span>
+          </div>
+
+          ${formulaBanner}
+
+          ${note ? `<div class="px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-400/25 text-sm text-amber-200">${esc(note)}</div>` : ''}
+
+          <div class="flex-1 content-start">
+            ${dp.length === 0
+              ? `<div class="w-full py-12 text-center font-mono text-sm text-slate-500">DP table not yet allocated…</div>`
+              : `<div style="${dyn.gridStyle}">${cellsHtml}</div>`
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    // 5: Space-Optimized Tabulation (`prev2`, `prev1`, `curr`) + Conceptual Sliding Window
+    function renderSpaceOptCurrVisual(step) {
+      const { prev2, prev1, curr, windowIdx, activeStage, opLabel, refSeq, inputN } = step.visual;
+
+      const registerBox = (name, val, subtitle, highlightStages) => {
+        const active = highlightStages.includes(activeStage);
+        return `
+          <div class="flex-1 min-w-[140px] p-4 rounded-2xl border-2 font-mono transition-all ${
+            active
+              ? 'anim-spring-pop bg-teal-500/20 border-teal-400 text-teal-50 shadow-[0_0_24px_rgba(20,184,166,0.22)]'
+              : 'bg-[#090D16] border-white/[0.08] text-slate-200'
+          }">
+            <div class="flex items-center justify-between text-sm">
+              <span class="${active ? 'text-teal-300 font-bold' : 'text-slate-400'}">${name}</span>
+              <span class="text-xs text-slate-400">${subtitle}</span>
+            </div>
+            <div class="text-3xl sm:text-4xl font-extrabold mt-2.5">${val === null ? '—' : val}</div>
+          </div>
+        `;
+      };
+
+      // Conceptual sliding window strip dynamically scaled to inputN and container width
+      const sliceItems = refSeq.slice(0, Math.max(inputN + 1, 2));
+      const dyn = getDynamicGridStyle(sliceItems.length);
+      const stripHtml = sliceItems.map((num, idx) => {
+        const isPrev2 = windowIdx === idx;
+        const isPrev1 = windowIdx + 1 === idx;
+        let cls = 'bg-[#070A11] border-white/[0.08] text-slate-500';
+        let tag = `F(${idx})`;
+        if (isPrev2) {
+          cls = 'bg-teal-500/20 border-teal-400 text-teal-100 shadow-[0_0_18px_rgba(20,184,166,0.24)]';
+          tag = 'prev2';
+        } else if (isPrev1) {
+          cls = 'bg-sky-500/20 border-sky-400 text-sky-100 shadow-[0_0_18px_rgba(56,189,248,0.24)]';
+          tag = 'prev1';
+        }
+        return `
+          <div class="w-full px-3.5 py-4 rounded-2xl border-2 font-mono text-center transition-all duration-300 ${cls}">
+            <div class="${dyn.topClass} font-bold tracking-wide">${tag}</div>
+            <div class="${dyn.valClass} font-extrabold mt-1.5">${num}</div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="sub-panel rounded-2xl p-5 flex flex-col justify-between h-full space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-3.5">
+            <div>
+              <span class="text-sm font-semibold uppercase tracking-wider text-slate-300">O(1) Constant-Space Registers</span>
+              <p class="text-sm text-slate-400 mt-0.5">Only 3 scalar variables exist in memory regardless of n.</p>
+            </div>
+            <span class="px-3 py-1 rounded-lg bg-teal-500/15 border border-teal-400/30 font-mono text-sm text-teal-300">
+              ${esc(opLabel)}
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            ${registerBox('prev2', prev2, 'F(i)', ['init_regs', 'print', 'shift_prev2'])}
+            ${registerBox('prev1', prev1, 'F(i+1)', ['init_regs', 'shift_prev1'])}
+            ${registerBox('curr', curr, 'temp sum', ['compute_curr'])}
+          </div>
+
+          <div class="pt-4 border-t border-white/[0.06]">
+            <div class="text-base font-semibold text-slate-200 mb-3.5">Conceptual Sliding Window (virtual sequence — not allocated):</div>
+            <div style="${dyn.gridStyle}">${stripHtml}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 6: Optimal Tuple Unpacking (`a, b = b, a + b`) + Stack Tuple Visualizer
+    function renderTupleUnpackingVisual(step) {
+      const { a, b, rhsTuple, windowIdx, phase, refSeq, inputN } = step.visual;
+
+      const sliceItems = refSeq.slice(0, Math.max(inputN + 1, 2));
+      const dyn = getDynamicGridStyle(sliceItems.length);
+      const stripHtml = sliceItems.map((num, idx) => {
+        const isA = windowIdx === idx;
+        const isB = windowIdx + 1 === idx;
+        let cls = 'bg-[#070A11] border-white/[0.08] text-slate-500';
+        let tag = `F(${idx})`;
+        if (isA) {
+          cls = 'bg-emerald-500/20 border-emerald-400 text-emerald-100 shadow-[0_0_18px_rgba(16,185,129,0.24)]';
+          tag = 'a';
+        } else if (isB) {
+          cls = 'bg-indigo-500/20 border-indigo-400 text-indigo-100 shadow-[0_0_18px_rgba(99,102,241,0.24)]';
+          tag = 'b';
+        }
+        return `
+          <div class="w-full px-3.5 py-4 rounded-2xl border-2 font-mono text-center transition-all duration-300 ${cls}">
+            <div class="${dyn.topClass} font-bold tracking-wide">${tag}</div>
+            <div class="${dyn.valClass} font-extrabold mt-1.5">${num}</div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="sub-panel rounded-2xl p-5 flex flex-col justify-between h-full space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-3.5">
+            <div>
+              <span class="text-sm font-semibold uppercase tracking-wider text-slate-300">Pythonic Tuple Unpacking Registers</span>
+              <p class="text-sm text-slate-400 mt-0.5">Evaluates RHS tuple <span class="font-mono text-amber-300">(b, a + b)</span> on stack and unpacks atomically.</p>
+            </div>
+            <span class="px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 font-mono text-sm text-emerald-300">
+              2 Registers · O(1) Space
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-stretch">
+            <div class="p-4 rounded-2xl border-2 font-mono transition-all ${
+              phase === 'init_ab' || phase === 'print' || phase === 'unpacked'
+                ? 'anim-spring-pop bg-emerald-500/20 border-emerald-400 text-emerald-50 shadow-[0_0_24px_rgba(16,185,129,0.22)]'
+                : 'bg-[#090D16] border-white/[0.08] text-slate-200'
+            }">
+              <div class="flex items-center justify-between text-sm">
+                <span class="font-bold text-emerald-300">a</span>
+                <span class="text-xs text-slate-400">current F(i)</span>
+              </div>
+              <div class="text-3xl sm:text-4xl font-extrabold mt-2.5">${a === null ? '—' : a}</div>
+            </div>
+
+            <div class="p-4 rounded-2xl border-2 font-mono transition-all ${
+              phase === 'init_ab' || phase === 'unpacked'
+                ? 'anim-spring-pop bg-indigo-500/20 border-indigo-400 text-indigo-50 shadow-[0_0_24px_rgba(99,102,241,0.22)]'
+                : 'bg-[#090D16] border-white/[0.08] text-slate-200'
+            }">
+              <div class="flex items-center justify-between text-sm">
+                <span class="font-bold text-indigo-300">b</span>
+                <span class="text-xs text-slate-400">next F(i+1)</span>
+              </div>
+              <div class="text-3xl sm:text-4xl font-extrabold mt-2.5">${b === null ? '—' : b}</div>
+            </div>
+
+            <div class="p-4 rounded-2xl border-2 font-mono transition-all ${
+              rhsTuple
+                ? 'anim-spring-pop bg-amber-500/20 border-amber-400 text-amber-100 shadow-[0_0_24px_rgba(245,158,11,0.24)]'
+                : 'bg-white/[0.015] border-dashed border-white/[0.10] text-slate-500'
+            }">
+              <div class="flex items-center justify-between text-sm">
+                <span class="font-bold ${rhsTuple ? 'text-amber-300' : 'text-slate-500'}">(b, a + b)</span>
+                <span class="text-xs">VM stack</span>
+              </div>
+              <div class="text-2xl sm:text-3xl font-extrabold mt-2.5">${rhsTuple ? `(${rhsTuple[0]}, ${rhsTuple[1]})` : '(idle)'}</div>
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-white/[0.06]">
+            <div class="text-base font-semibold text-slate-200 mb-3.5">Conceptual Sliding Window (virtual sequence — not allocated):</div>
+            <div style="${dyn.gridStyle}">${stripHtml}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderApproachVisual(approachId, step) {
+      switch (approachId) {
+        case 1: return renderRecursionTreeVisual(step, false);
+        case 2: return renderRecursionTreeVisual(step, true);
+        case 3: return renderDynamicListVisual(step);
+        case 4: return renderTabulationVisual(step);
+        case 5: return renderSpaceOptCurrVisual(step);
+        case 6: return renderTupleUnpackingVisual(step);
+        default: return '';
+      }
+    }
+
+    /**
+     * ============================================================================
+     * INDEPENDENT SECTION VISUALIZER CONTROLLER
+     * ============================================================================
+     */
+    const controllers = [];
+
+    class ApproachVisualizerController {
+      constructor(config, hostEl) {
+        this.config = config;
+        this.host = hostEl;
+        this.n = config.defaultN;
+        this.steps = [];
+        this.stepIndex = 0;
+        this.isPlaying = false;
+        this.speed = 1;
+        this.timer = null;
+
+        this.renderSkeleton();
+        this.recomputeTrace();
+      }
+
+      renderSkeleton() {
+        const c = this.config;
+        const accentMap = {
+          rose:    { pill: 'bg-rose-500/15 text-rose-300 border-rose-400/30', num: 'text-rose-400' },
+          amber:   { pill: 'bg-amber-500/15 text-amber-300 border-amber-400/30', num: 'text-amber-400' },
+          sky:     { pill: 'bg-sky-500/15 text-sky-300 border-sky-400/30', num: 'text-sky-400' },
+          indigo:  { pill: 'bg-indigo-500/15 text-indigo-300 border-indigo-400/30', num: 'text-indigo-400' },
+          teal:    { pill: 'bg-teal-500/15 text-teal-300 border-teal-400/30', num: 'text-teal-400' },
+          emerald: { pill: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30', num: 'text-emerald-400' },
+        }[c.accent];
+
+        this.host.innerHTML = `
+          <section id="approach-${c.id}" tabindex="0" class="scroll-mt-24 glass-card rounded-3xl overflow-hidden focus:outline-none">
+            <!-- Card Header -->
+            <div class="px-6 sm:px-8 py-6 border-b border-white/[0.08] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+              <div class="space-y-2">
+                <div class="flex flex-wrap items-center gap-3">
+                  <span class="font-mono text-sm font-bold tracking-widest uppercase ${accentMap.num}">APPROACH ${c.num}</span>
+                  <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">${esc(c.title)}</h2>
+                  <span class="px-3.5 py-1 rounded-full text-sm font-mono font-semibold border ${accentMap.pill}">
+                    Time: ${esc(c.time)} · Space: ${esc(c.space)}
+                  </span>
+                </div>
+                <p class="text-sm sm:text-base text-slate-300/90 max-w-4xl leading-relaxed">${esc(c.why)}</p>
+              </div>
+
+              <!-- Input Controls -->
+              <div class="flex flex-wrap items-center gap-3 shrink-0">
+                <div class="flex items-center gap-2 bg-[#070A11] border border-white/[0.09] rounded-xl px-3 py-2">
+                  <span class="font-mono text-sm text-slate-400 pl-1">n =</span>
+                  <button type="button" data-action="dec-n" aria-label="Decrease n" class="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] text-slate-200 font-mono text-base font-bold flex items-center justify-center transition">−</button>
+                  <input type="number" data-role="input-n" min="${c.minN}" max="${c.maxN}" value="${this.n}"
+                    class="w-12 bg-transparent font-mono font-bold text-base text-white text-center focus:outline-none" />
+                  <button type="button" data-action="inc-n" aria-label="Increase n" class="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] text-slate-200 font-mono text-base font-bold flex items-center justify-center transition">+</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Optional Exponential Growth Notice -->
+            <div data-role="warn-banner" class="hidden px-6 sm:px-8 py-2.5 bg-rose-500/10 border-b border-rose-400/20 text-sm text-rose-200 flex items-center gap-2">
+              <span>⚡</span>
+              <span>Exponential growth active (<span class="font-mono font-bold">n = ${this.n}</span>). Drag the timeline slider below to scrub across recursive steps smoothly.</span>
+            </div>
+
+            <!-- Tactile Execution Transport Deck -->
+            <div class="px-6 sm:px-8 py-4 border-b border-white/[0.08] bg-white/[0.015] flex flex-wrap items-center justify-between gap-4">
+              <div class="flex items-center gap-2.5">
+                <button type="button" data-action="reset" title="Reset to start"
+                  class="px-3.5 py-2.5 rounded-xl text-sm font-medium bg-white/[0.04] hover:bg-white/[0.09] text-slate-300 border border-white/[0.08] transition active:scale-95">
+                  ↺ Reset
+                </button>
+                <button type="button" data-action="prev" title="Previous Step (Left Arrow)"
+                  class="px-4 py-2.5 rounded-xl text-sm font-medium bg-white/[0.04] hover:bg-white/[0.09] text-slate-200 border border-white/[0.08] transition active:scale-95 disabled:opacity-35">
+                  ← Prev
+                </button>
+                <button type="button" data-action="play-pause"
+                  class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-indigo-500 to-sky-500 hover:from-indigo-400 hover:to-sky-400 text-white shadow-[0_0_20px_rgba(99,102,241,0.35)] transition active:scale-95 min-w-[110px]">
+                  ▶ Play
+                </button>
+                <button type="button" data-action="next" title="Next Step (Right Arrow)"
+                  class="px-4 py-2.5 rounded-xl text-sm font-medium bg-white/[0.04] hover:bg-white/[0.09] text-slate-200 border border-white/[0.08] transition active:scale-95 disabled:opacity-35">
+                  Next →
+                </button>
+              </div>
+
+              <!-- Interactive Timeline Scrubber -->
+              <div class="flex items-center gap-4 flex-1 min-w-[240px] max-w-lg">
+                <span data-role="step-counter" class="text-sm font-mono text-slate-300 whitespace-nowrap">Step 1 / 1</span>
+                <input type="range" data-role="scrubber" min="0" max="0" value="0" class="timeline-slider w-full" />
+              </div>
+
+              <!-- Segmented Speed Pills -->
+              <div class="flex items-center gap-1 bg-[#070A11] p-1 rounded-xl border border-white/[0.08]" role="group" aria-label="Playback Speed">
+                ${[0.5, 1, 2, 4].map(spd => `
+                  <button type="button" data-speed="${spd}" class="speed-pill px-3 py-1.5 rounded-lg font-mono text-xs font-medium transition ${
+                    spd === 1 ? 'bg-white/[0.12] text-white' : 'text-slate-400 hover:text-slate-200'
+                  }">${spd}×</button>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Live Execution Narrator Strip -->
+            <div class="px-6 sm:px-8 py-4 border-b border-white/[0.08] bg-[#070A11]/60 flex items-start sm:items-center gap-3.5">
+              <span data-role="line-badge" class="px-3 py-1 rounded-md font-mono text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-400/30 shrink-0">
+                Line 1
+              </span>
+              <p data-role="explanation" class="text-sm sm:text-base text-slate-100 font-medium leading-relaxed"></p>
+            </div>
+
+            <!-- Main Workspace: 5-Col Code & Debugger | 7-Col Spacious Visual Stage -->
+            <div class="p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <!-- Left Column: Python Source + Debugger Watchers + Console -->
+              <div class="lg:col-span-5 flex flex-col gap-5">
+                <!-- Code Viewer with Sliding Beam -->
+                <div class="sub-panel rounded-2xl overflow-hidden">
+                  <div class="px-4 py-3 border-b border-white/[0.07] bg-white/[0.02] flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                      <span class="w-3 h-3 rounded-full bg-rose-500/70"></span>
+                      <span class="w-3 h-3 rounded-full bg-amber-500/70"></span>
+                      <span class="w-3 h-3 rounded-full bg-emerald-500/70"></span>
+                      <span class="ml-1.5 text-sm font-mono text-slate-400">solution_${c.num}.py</span>
+                    </div>
+                    <span class="text-xs font-mono text-slate-500">Python 3</span>
+                  </div>
+
+                  <div class="py-3 font-mono text-base sm:text-[18px] overflow-x-auto">
+                    <div data-role="code-container" class="code-container min-w-max">
+                      <div data-role="code-beam" class="code-active-beam" style="transform: translateY(0px);"></div>
+                      ${c.code.map((lineText, idx) => `
+                        <div data-line="${idx + 1}" class="code-row px-4 gap-4">
+                          <span class="select-none text-slate-500 w-6 text-right shrink-0 text-sm font-medium">${idx + 1}</span>
+                          <pre class="text-white whitespace-pre leading-none">${highlightPythonLine(lineText)}</pre>
+                        </div>
+                      `).join('')}
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Debugger Variables Panel -->
+                <div class="sub-panel rounded-2xl overflow-hidden">
+                  <div class="px-4 py-3 border-b border-white/[0.07] bg-white/[0.02] flex items-center justify-between">
+                    <span class="text-sm font-semibold uppercase tracking-wider text-slate-300">Variable Watch</span>
+                    <span class="text-xs text-slate-500">Live state diff</span>
+                  </div>
+                  <div data-role="vars-box" class="p-4 flex flex-wrap gap-2.5"></div>
+                </div>
+
+                <!-- Terminal Output Panel -->
+                <div class="sub-panel rounded-2xl overflow-hidden">
+                  <div class="px-4 py-2.5 border-b border-white/[0.07] bg-white/[0.02] flex items-center justify-between">
+                    <span class="text-sm font-semibold uppercase tracking-wider text-slate-300">stdout</span>
+                    <span class="text-xs font-mono text-emerald-400">print()</span>
+                  </div>
+                  <div data-role="stdout-box" class="px-4 py-3.5 font-mono text-sm sm:text-base text-emerald-300 min-h-[48px] break-all"></div>
+                </div>
+              </div>
+
+              <!-- Right Column: Spacious Visual Canvas -->
+              <div class="lg:col-span-7 flex flex-col">
+                <div data-role="visual-canvas" class="flex-1"></div>
+              </div>
+            </div>
+
+            <!-- Student & Interview Learning Strip (Plain-English Analogy + Interview Q&A) -->
+            <div class="px-6 sm:px-8 pb-8">
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-6 border-t border-white/[0.08]">
+                <!-- Everyday Analogy & Takeaway (5 Cols) -->
+                <div class="lg:col-span-5 p-5 rounded-2xl bg-white/[0.02] border border-white/[0.07] flex flex-col justify-between gap-3.5">
+                  <div>
+                    <div class="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-sky-300">
+                      <span>💡 Everyday Real-World Analogy</span>
+                    </div>
+                    <p class="mt-2 text-sm sm:text-[15px] text-slate-300 leading-relaxed">${esc(c.beginnerAnalogy)}</p>
+                  </div>
+                  <div class="pt-3 border-t border-white/[0.06] text-sm text-slate-400">
+                    <span class="font-semibold text-slate-200">Key Takeaway:</span> ${esc(c.keyTakeaway)}
+                  </div>
+                </div>
+
+                <!-- Interview Question & Model Answer Card (Always Expanded) (7 Cols) -->
+                <div class="lg:col-span-7 rounded-2xl bg-indigo-500/[0.05] border border-indigo-400/25 flex flex-col justify-between">
+                  <div class="p-5">
+                    <div class="flex items-center gap-2.5">
+                      <span class="px-2.5 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/30 font-mono text-xs font-bold uppercase tracking-wider text-indigo-300">
+                        🎯 Interview Question
+                      </span>
+                    </div>
+                    <p class="mt-2.5 text-sm sm:text-base font-semibold text-white leading-snug">${esc(c.interviewQ)}</p>
+                  </div>
+                  <div class="px-5 pb-5 pt-3 border-t border-indigo-400/15">
+                    <div class="text-xs font-mono uppercase tracking-wider text-emerald-300 font-semibold mb-1.5">
+                      ✓ How to answer clearly in an interview:
+                    </div>
+                    <p class="text-sm sm:text-[15px] text-slate-200/95 leading-relaxed">${esc(c.interviewA)}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        `;
+
+        this.bindEvents();
+      }
+
+      bindEvents() {
+        const q = sel => this.host.querySelector(sel);
+
+        q('[data-action="reset"]').addEventListener('click', () => {
+          this.pause();
+          this.stepIndex = 0;
+          this.renderStep();
+        });
+
+        q('[data-action="prev"]').addEventListener('click', () => {
+          this.pause();
+          if (this.stepIndex > 0) {
+            this.stepIndex--;
+            this.renderStep();
+          }
+        });
+
+        q('[data-action="next"]').addEventListener('click', () => {
+          this.pause();
+          if (this.stepIndex < this.steps.length - 1) {
+            this.stepIndex++;
+            this.renderStep();
+          }
+        });
+
+        q('[data-action="play-pause"]').addEventListener('click', () => {
+          this.isPlaying ? this.pause() : this.play();
+        });
+
+        q('[data-role="scrubber"]').addEventListener('input', e => {
+          this.pause();
+          this.stepIndex = Number(e.target.value);
+          this.renderStep();
+        });
+
+        this.host.querySelectorAll('.speed-pill').forEach(btn => {
+          btn.addEventListener('click', () => {
+            this.speed = Number(btn.dataset.speed);
+            this.host.querySelectorAll('.speed-pill').forEach(b => {
+              b.className = Number(b.dataset.speed) === this.speed
+                ? 'speed-pill px-3 py-1.5 rounded-lg font-mono text-xs font-medium transition bg-white/[0.12] text-white'
+                : 'speed-pill px-3 py-1.5 rounded-lg font-mono text-xs font-medium transition text-slate-400 hover:text-slate-200';
+            });
+            if (this.isPlaying) {
+              this.pause();
+              this.play();
+            }
+          });
+        });
+
+        const inputN = q('[data-role="input-n"]');
+        const updateN = nextVal => {
+          const clamped = Math.max(this.config.minN, Math.min(this.config.maxN, nextVal));
+          inputN.value = clamped;
+          this.n = clamped;
+          this.pause();
+          this.recomputeTrace();
+        };
+
+        inputN.addEventListener('change', () => {
+          const parsed = parseInt(inputN.value, 10);
+          updateN(isNaN(parsed) ? this.config.defaultN : parsed);
+        });
+        q('[data-action="dec-n"]').addEventListener('click', () => updateN(this.n - 1));
+        q('[data-action="inc-n"]').addEventListener('click', () => updateN(this.n + 1));
+
+        // Keyboard navigation when section is focused
+        const sectionEl = q('section');
+        sectionEl.addEventListener('keydown', e => {
+          if (e.target.tagName === 'INPUT') return;
+          if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            this.pause();
+            if (this.stepIndex < this.steps.length - 1) {
+              this.stepIndex++;
+              this.renderStep();
+            }
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            this.pause();
+            if (this.stepIndex > 0) {
+              this.stepIndex--;
+              this.renderStep();
+            }
+          } else if (e.key === ' ') {
+            e.preventDefault();
+            this.isPlaying ? this.pause() : this.play();
+          }
+        });
+      }
+
+      recomputeTrace() {
+        this.steps = this.config.buildTrace(this.n);
+        this.stepIndex = 0;
+
+        const warnBanner = this.host.querySelector('[data-role="warn-banner"]');
+        if (this.config.warnThreshold && this.n > this.config.warnThreshold) {
+          warnBanner.classList.remove('hidden');
+          warnBanner.querySelector('span:last-child').innerHTML =
+            `Exponential growth active (<span class="font-mono font-bold">n = ${this.n}</span> → ${this.steps.length} steps). Drag the timeline slider to scrub smoothly.`;
+        } else {
+          warnBanner.classList.add('hidden');
+        }
+
+        // Keep displayed `print(fib(X))` or `n = X` synchronized with user's chosen `n`
+        if (this.config.id === 1) {
+          const line6 = this.host.querySelector('[data-line="6"] pre');
+          if (line6) line6.innerHTML = highlightPythonLine(`print(fib(${this.n}))`);
+        } else if (this.config.id === 2) {
+          const line11 = this.host.querySelector('[data-line="11"] pre');
+          if (line11) line11.innerHTML = highlightPythonLine(`print(fib(${this.n}))`);
+        } else if (this.config.id >= 3) {
+          const line1 = this.host.querySelector('[data-line="1"] pre');
+          if (line1) line1.innerHTML = highlightPythonLine(`n = ${this.n}`);
+        }
+
+        const scrubber = this.host.querySelector('[data-role="scrubber"]');
+        scrubber.max = Math.max(0, this.steps.length - 1);
+        scrubber.value = 0;
+
+        this.renderStep();
+      }
+
+      play() {
+        if (this.stepIndex >= this.steps.length - 1) {
+          this.stepIndex = 0;
+        }
+        this.isPlaying = true;
+        const btn = this.host.querySelector('[data-action="play-pause"]');
+        btn.textContent = '⏸ Pause';
+        btn.className = 'px-5 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white shadow-[0_0_20px_rgba(245,158,11,0.35)] transition active:scale-95 min-w-[110px]';
+
+        const intervalMs = Math.max(65, Math.round(640 / this.speed));
+        this.timer = setInterval(() => {
+          if (this.stepIndex < this.steps.length - 1) {
+            this.stepIndex++;
+            this.renderStep();
+          } else {
+            this.pause();
+          }
+        }, intervalMs);
+      }
+
+      pause() {
+        this.isPlaying = false;
+        if (this.timer) {
+          clearInterval(this.timer);
+          this.timer = null;
+        }
+        const btn = this.host.querySelector('[data-action="play-pause"]');
+        if (btn) {
+          btn.textContent = '▶ Play';
+          btn.className = 'px-5 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-indigo-500 to-sky-500 hover:from-indigo-400 hover:to-sky-400 text-white shadow-[0_0_20px_rgba(99,102,241,0.35)] transition active:scale-95 min-w-[110px]';
+        }
+      }
+
+      renderStep() {
+        const step = this.steps[this.stepIndex];
+        if (!step) return;
+
+        const q = sel => this.host.querySelector(sel);
+        const total = this.steps.length;
+
+        // Scrubber & progress track fill
+        const scrubber = q('[data-role="scrubber"]');
+        scrubber.value = this.stepIndex;
+        const pct = total > 1 ? (this.stepIndex / (total - 1)) * 100 : 100;
+        scrubber.style.setProperty('--progress', `${pct}%`);
+
+        q('[data-role="step-counter"]').textContent = `Step ${this.stepIndex + 1} / ${total}`;
+        q('[data-action="prev"]').disabled = this.stepIndex === 0;
+        q('[data-action="next"]').disabled = this.stepIndex >= total - 1;
+
+        q('[data-role="line-badge"]').textContent = `Line ${step.line}`;
+        q('[data-role="explanation"]').textContent = step.explanation;
+
+        // Smoothly translate the glowing code highlight beam (each row is 36px high)
+        const beam = q('[data-role="code-beam"]');
+        if (beam) {
+          beam.style.transform = `translateY(${(step.line - 1) * 36}px)`;
+        }
+        this.host.querySelectorAll('.code-row').forEach(row => {
+          const pre = row.querySelector('pre');
+          if (Number(row.dataset.line) === step.line) {
+            pre.classList.add('brightness-125', 'opacity-100');
+            pre.classList.remove('opacity-85');
+          } else {
+            pre.classList.remove('brightness-125', 'opacity-100');
+            pre.classList.add('opacity-85');
+          }
+        });
+
+        // Debugger Variables with subtle previous -> new diff badge
+        const varsBox = q('[data-role="vars-box"]');
+        const keys = Object.keys(step.vars);
+        varsBox.innerHTML = keys.map(k => {
+          const diffInfo = step.varDiff[k] || { changed: false, prev: null };
+          const changed = diffInfo.changed;
+          return `
+            <div class="px-3.5 py-2 rounded-xl border font-mono text-sm flex items-center gap-2 transition-all ${
+              changed
+                ? 'anim-var-flash bg-sky-500/15 border-sky-400/50 text-sky-100'
+                : 'bg-[#090D16] border-white/[0.07] text-slate-300'
+            }">
+              <span class="${changed ? 'text-sky-300 font-semibold' : 'text-slate-400'}">${esc(k)}</span>
+              <span class="text-slate-600">=</span>
+              ${changed && diffInfo.prev !== null ? `<span class="text-xs text-slate-500 line-through">${esc(diffInfo.prev)}</span><span class="text-sky-400 text-xs">→</span>` : ''}
+              <span class="font-bold ${changed ? 'text-white' : 'text-slate-200'}">${esc(step.vars[k].val)}</span>
+            </div>
+          `;
+        }).join('');
+
+        // Stdout Terminal
+        const stdoutBox = q('[data-role="stdout-box"]');
+        stdoutBox.innerHTML = step.stdout
+          ? `<span class="text-emerald-300">${esc(step.stdout)}</span><span class="inline-block w-2 h-4 ml-1.5 bg-emerald-400/80 animate-pulse align-middle"></span>`
+          : `<span class="text-slate-600 italic text-sm">// awaiting print() output…</span>`;
+
+        // Render Specialized Visual Canvas
+        q('[data-role="visual-canvas"]').innerHTML = renderApproachVisual(this.config.id, step);
+      }
+    }
+
+    // Scroll-Spy for Sticky Top Navigation Pills
+    function initScrollSpy() {
+      const pills = document.querySelectorAll('.nav-pill');
+      const sections = document.querySelectorAll('section[id^="approach-"]');
+      if (!sections.length) return;
+
+      const observer = new IntersectionObserver(
+        entries => {
+          entries.forEach(entry => {
+            if (entry.isIntersecting) {
+              const idNum = entry.target.id.replace('approach-', '');
+              pills.forEach(pill => {
+                if (pill.dataset.nav === idNum) {
+                  pill.classList.add('bg-white/[0.12]', 'border-white/25', 'text-white');
+                  pill.classList.remove('bg-white/[0.03]', 'border-white/[0.07]', 'text-slate-400');
+                } else {
+                  pill.classList.remove('bg-white/[0.12]', 'border-white/25', 'text-white');
+                  pill.classList.add('bg-white/[0.03]', 'border-white/[0.07]', 'text-slate-400');
+                }
+              });
+            }
+          });
+        },
+        { rootMargin: '-25% 0px -60% 0px', threshold: 0.05 }
+      );
+
+      sections.forEach(sec => observer.observe(sec));
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const appContainer = document.getElementById('app-container');
+      APPROACHES.forEach(cfg => {
+        const wrapper = document.createElement('div');
+        appContainer.appendChild(wrapper);
+        controllers.push(new ApproachVisualizerController(cfg, wrapper));
+      });
+      initScrollSpy();
+    });
+  </script>
+</body>
+</html>
